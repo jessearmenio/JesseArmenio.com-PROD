@@ -1,25 +1,29 @@
 import board from "./board.html";
 
-const stages = ["To do", "In progress", "Done"];
+const stages = ["Backlog/Ideas", "To-Do", "In-Progress", "Highest Priority", "Home stretch", "Done"];
+const kinds = ["Task", "To-do", "Reminder", "Event", "Countdown"];
+const expire = `UPDATE kb_cards SET stage='Done',version=version+1
+  WHERE kind='Countdown' AND deadline IS NOT NULL AND stage!='Done'
+  AND deadline <= strftime('%Y-%m-%dT%H:%M:%fZ','now')`;
 const schema = `CREATE TABLE IF NOT EXISTS kb_cards (
   id TEXT PRIMARY KEY, title TEXT NOT NULL, notes TEXT NOT NULL,
-  stage TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, created TEXT NOT NULL
+  kind TEXT NOT NULL, deadline TEXT, stage TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, created TEXT NOT NULL
 )`;
 
 async function sql(env, statement, values = []) {
   const endpoint = new URL(env.TURSO_DATABASE_URL.replace(/^libsql:/, "https:"));
   if (endpoint.protocol !== "https:") throw Error("Database configuration");
   const execute = (sql, args = []) => ({type: "execute", stmt: {sql, args}});
-  const args = values.map(value => ({type: typeof value === "number" ? "integer" : "text", value: String(value)}));
+  const args = values.map(value => (value === null ? {type: "null"} : {type: typeof value === "number" ? "integer" : "text", value: String(value)}));
   const res = await fetch(new URL("/v2/pipeline", endpoint), {
     method: "POST", redirect: "error",
     headers: {Authorization: "Bearer " + env.TURSO_AUTH_TOKEN, "Content-Type": "application/json"},
-    body: JSON.stringify({requests: [execute(schema), execute(statement, args), {type: "close"}]})
+    body: JSON.stringify({requests: [execute(schema), execute(expire), execute(statement, args), {type: "close"}]})
   });
   if (!res.ok) throw Error("Database unavailable");
   const {results} = await res.json();
   if (results.some(r => r.type === "error")) throw Error("Query failed");
-  return results[1].response.result;
+  return results[2].response.result;
 }
 
 function reply(body, status = 200, headers = {}) {
@@ -30,7 +34,11 @@ function reply(body, status = 200, headers = {}) {
   }});
 }
 
-export default {async fetch(request, env) {
+export default {
+  async scheduled(_event, env) {
+    await sql(env, "SELECT 1");
+  },
+  async fetch(request, env) {
   const url = new URL(request.url);
   if (url.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(url.hostname)) {
     url.protocol = "https:";
@@ -52,9 +60,9 @@ export default {async fetch(request, env) {
   if (!env.TURSO_DATABASE_URL || !env.TURSO_AUTH_TOKEN) return reply("Database is not configured.", 503);
   try {
     if (request.method === "GET") {
-      const result = await sql(env, "SELECT id,title,notes,stage,version FROM kb_cards ORDER BY created,id");
+      const result = await sql(env, "SELECT id,title,notes,stage,kind,deadline,version FROM kb_cards ORDER BY created,id");
       const cards = result.rows.map(row => Object.fromEntries(row.map((cell, i) =>
-        [result.cols[i].name, cell.type === "integer" ? Number(cell.value) : cell.value])));
+        [result.cols[i].name, cell.type === "null" ? null : cell.type === "integer" ? Number(cell.value) : cell.value])));
       return reply(JSON.stringify(cards), 200, {"Content-Type": "application/json"});
     }
     if (!["POST","PATCH","DELETE"].includes(request.method)) return reply("Unsupported method", 405);
@@ -63,18 +71,24 @@ export default {async fetch(request, env) {
     let card;
     try { card = await request.json(); } catch { return reply("Invalid JSON", 400); }
     if (!card || typeof card !== "object") return reply("Invalid card", 400);
-    const {id, version, title, notes, stage} = card;
+    const {id, version, title, notes, stage, kind} = card;
     if (request.method !== "POST" && (typeof id !== "string" || !Number.isSafeInteger(version))) return reply("Invalid card reference", 400);
     let result;
     if (request.method === "DELETE") {
       result = await sql(env, "DELETE FROM kb_cards WHERE id=? AND version=?", [id, version]);
+    } else if (request.method === "PATCH" && card.action === "fail") {
+      result = await sql(env, "UPDATE kb_cards SET stage='To-Do',deadline=NULL,version=version+1 WHERE id=? AND version=? AND kind='Countdown' AND (deadline IS NOT NULL OR stage='Done')", [id, version]);
     } else {
+      const deadline = card.deadline ?? null;
+      if (!kinds.includes(kind) || (deadline !== null && (typeof deadline !== "string" || !Number.isFinite(Date.parse(deadline)) || new Date(deadline).toISOString() !== deadline))) return reply("Invalid type or date.", 400);
+      if (["Event","Reminder"].includes(kind) && !deadline) return reply("Choose a date and time.", 400);
+      if (kind === "Countdown" && stage !== "Done" && !(request.method === "PATCH" && stage === "To-Do" && !deadline) && (!deadline || Date.parse(deadline) <= Date.now())) return reply("Choose a future countdown deadline.", 400);
       if (typeof title !== "string" || !title.trim() || title.length > 160 || typeof notes !== "string" || notes.length > 5000 || !stages.includes(stage)) return reply("Check the title, notes and column.", 400);
       if (request.method === "POST") {
-        await sql(env, "INSERT INTO kb_cards(id,title,notes,stage,created) VALUES(?,?,?,?,?)", [crypto.randomUUID(), title.trim(), notes, stage, new Date().toISOString()]);
+        await sql(env, "INSERT INTO kb_cards(id,title,notes,stage,kind,deadline,created) VALUES(?,?,?,?,?,?,?)", [crypto.randomUUID(), title.trim(), notes, stage, kind, deadline, new Date().toISOString()]);
         return reply(null, 201);
       }
-      result = await sql(env, "UPDATE kb_cards SET title=?,notes=?,stage=?,version=version+1 WHERE id=? AND version=?", [title.trim(), notes, stage, id, version]);
+      result = await sql(env, "UPDATE kb_cards SET title=?,notes=?,stage=?,kind=?,deadline=?,version=version+1 WHERE id=? AND version=?", [title.trim(), notes, stage, kind, deadline, id, version]);
     }
     return result.affected_row_count ? reply(null, 204) : reply("Card changed in another tab. Reopen it to edit the latest version.", 409);
   } catch { return reply("Turso is unavailable. Reload to check the latest board.", 503); }

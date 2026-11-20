@@ -12,3 +12,6 @@ routes = [
 type = "Text"
 globs = ["**/*.html"]
 fallthrough = true
+
+[triggers]
+crons = ["* * * * *"]

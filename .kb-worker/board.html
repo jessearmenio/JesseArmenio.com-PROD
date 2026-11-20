@@ -1,14 +1,30 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Personal board | Jesse Armenio</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f7f7f3;color:#242c28;font:16px/1.5 "Helvetica Neue",Arial,sans-serif}main{max-width:1450px;margin:auto;padding:0 clamp(20px,5vw,78px) 60px}nav,header,.lane-head,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}nav{padding:22px 0;border-bottom:1px solid #cbd0c8;font-size:14px}nav a{color:inherit;text-decoration:none;font-weight:650}nav span,.count{color:#59675e}header{padding:42px 0 28px}h1{font:normal clamp(36px,5vw,64px)/1.05 Georgia,serif;letter-spacing:-.05em;margin:0}button,input,select,textarea{font:inherit}button{cursor:pointer;color:inherit;border:1px solid #bec8be;border-radius:7px;background:#fff;padding:8px 14px}button:disabled{opacity:.5;cursor:wait}.primary{background:#234938;color:white;border-color:#234938}.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.lane{border-top:3px solid var(--tone);background:#ebece6;border-radius:4px;padding:14px;min-height:300px}.lane.over{outline:2px dashed #39694f}.lane-head{margin-bottom:16px}.lane h2{font-size:16px;margin:0}.count{font-size:13px;margin-left:8px}.plus{padding:2px 9px;background:transparent}.card{display:block;text-align:left;width:100%;border-color:#d6dbd2;padding:15px;margin-bottom:9px;box-shadow:0 2px 3px #25332109;overflow-wrap:anywhere}.card strong{display:block}.card small{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:#526055;margin-top:5px;white-space:pre-line}.empty{font-size:14px;color:#646f66}.message{color:#8b321a}.message:empty{display:none}dialog{border:1px solid #c3cbc1;border-radius:12px;width:min(440px,94vw);color:inherit;padding:24px}dialog::backdrop{background:#14261e76}dialog h2{font:32px Georgia,serif;margin:0 0 16px}label{display:block;font-size:14px;font-weight:600;margin:12px 0}input,select,textarea{display:block;width:100%;margin-top:5px;border:1px solid #a9b5aa;border-radius:6px;padding:9px;background:white;color:inherit}textarea{resize:vertical;min-height:110px}footer{margin-top:20px}footer div{margin-left:auto;display:flex;gap:8px}#remove{color:#893e31}button:focus-visible,a:focus-visible{outline:3px solid #35725b;outline-offset:2px}@media(max-width:740px){.board{grid-template-columns:1fr}.lane{min-height:120px}header{padding:28px 0}}
+*{box-sizing:border-box}body{margin:0;background:#f7f7f3;color:#242c28;font:16px/1.5 "Helvetica Neue",Arial,sans-serif}main{max-width:1450px;margin:auto;padding:0 clamp(20px,5vw,78px) 60px}nav,header,.lane-head,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}nav{padding:22px 0;border-bottom:1px solid #cbd0c8;font-size:14px}nav a{color:inherit;text-decoration:none;font-weight:650}nav span,.count{color:#59675e}header{padding:42px 0 28px}h1{font:normal clamp(36px,5vw,64px)/1.05 Georgia,serif;letter-spacing:-.05em;margin:0}button,input,select,textarea{font:inherit}button{cursor:pointer;color:inherit;border:1px solid #bec8be;border-radius:7px;background:#fff;padding:8px 14px}button:disabled{opacity:.5;cursor:wait}.primary{background:#234938;color:white;border-color:#234938}.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}.lane{border-top:3px solid var(--tone);background:#ebece6;border-radius:4px;padding:14px;min-height:300px}.lane.over{outline:2px dashed #39694f}.lane-head{margin-bottom:16px}.lane h2{font-size:16px;margin:0}.count{font-size:13px;margin-left:8px}.plus{padding:2px 9px;background:transparent}.card{display:block;text-align:left;width:100%;border-color:#d6dbd2;padding:15px;margin-bottom:9px;box-shadow:0 2px 3px #25332109;overflow-wrap:anywhere}.card strong{display:block}.card small{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:#526055;margin-top:5px;white-space:pre-line}.empty{font-size:14px;color:#646f66}.message{color:#8b321a}.message:empty{display:none}dialog{border:1px solid #c3cbc1;border-radius:12px;width:min(440px,94vw);color:inherit;padding:24px}dialog::backdrop{background:#14261e76}dialog h2{font:32px Georgia,serif;margin:0 0 16px}label{display:block;font-size:14px;font-weight:600;margin:12px 0}input,select,textarea{display:block;width:100%;margin-top:5px;border:1px solid #a9b5aa;border-radius:6px;padding:9px;background:white;color:inherit}textarea{resize:vertical;min-height:110px}footer{margin-top:20px}footer div{margin-left:auto;display:flex;gap:8px}#remove{color:#893e31}button:focus-visible,a:focus-visible{outline:3px solid #35725b;outline-offset:2px}@media(max-width:740px){.board{grid-template-columns:1fr}.lane{min-height:120px}header{padding:28px 0}}
+.views{display:flex;gap:8px;margin:0 0 16px}.views [aria-pressed=true]{background:#d8e6d8;border-color:#8ca68f}.meta{display:block;font-size:12px;font-weight:650;color:#506256;margin-bottom:6px}.when{display:block;font-size:13px;color:#526055;margin-top:8px}.due{color:#943d1d;font-weight:600}.board.completed{grid-template-columns:minmax(0,1fr)}@media(min-width:741px) and (max-width:1150px){.board{grid-template-columns:repeat(5,minmax(210px,1fr));overflow-x:auto}}
 </style></head><body><main><nav><a href="/">Jesse Armenio</a><span>Private workspace</span></nav><header><h1>Personal board</h1><button class="primary" id="add" disabled>+ Add card</button></header>
-<p role="status" id="status">Loading board…</p><div class="board" id="board"></div></main>
-<dialog id="editor"><form id="form"><h2 id="heading">New card</h2><label>Title<input id="title" maxlength="160" required autofocus></label><label>Notes<textarea id="notes" maxlength="5000"></textarea></label><label>Column<select id="stage"><option>To do</option><option>In progress</option><option>Done</option></select></label><p id="error" class="message" role="alert"></p><footer><button type="button" id="remove">Delete</button><div><button type="button" id="cancel">Cancel</button><button class="primary" id="save">Save card</button></div></footer></form></dialog>
+<div class="views"><button id="active" aria-pressed="true">Active</button><button id="done" aria-pressed="false">Done</button></div><p role="status" id="status">Loading board…</p><div class="board" id="board"></div></main>
+<dialog id="editor"><form id="form"><h2 id="heading">New card</h2><label>Title<input id="title" maxlength="160" required autofocus></label><label>Notes<textarea id="notes" maxlength="5000"></textarea></label><label>Type<select id="kind"><option>Task</option><option>To-do</option><option>Reminder</option><option>Event</option><option>Countdown</option></select></label><label id="timing"><span id="dateLabel"></span><input id="deadline" type="datetime-local"></label><label>Column<select id="stage"></select></label><button id="fail" type="button" hidden>Mark countdown failed</button><p id="error" class="message" role="alert"></p><footer><button type="button" id="remove">Delete</button><div><button type="button" id="cancel">Cancel</button><button class="primary" id="save">Save card</button></div></footer></form></dialog>
 <script>
 const byId=id=>document.getElementById(id);
 const board=byId('board'), editor=byId('editor'), statusLine=byId('status');
-const lanes=[['To do','#839287'],['In progress','#a87b38'],['Done','#3d8064']];
+const lanes=[['Backlog/Ideas','#8e9692'],['To-Do','#7998ae'],['In-Progress','#aa884b'],['Highest Priority','#b96652'],['Home stretch','#5b9272']];
+const doneLane=['Done','#3d8064'];
+for(const [name] of [...lanes,doneLane])byId('stage').add(new Option(name,name));
+let completed=false;
+function timing(){
+  const kind=byId('kind').value;
+  byId('timing').hidden=!['Event','Countdown','Reminder'].includes(kind);
+  byId('dateLabel').textContent=({Event:'Event time',Reminder:'Remind me at',Countdown:'Countdown ends'})[kind]||'';
+  byId('deadline').required=!byId('timing').hidden && !(kind==='Countdown' && selected?.kind==='Countdown' && !selected.deadline && byId('stage').value==='To-Do');
+  byId('fail').hidden=!(selected?.kind==='Countdown' && kind==='Countdown' && (selected.deadline || selected.stage==='Done'));
+}
+function localDate(iso){
+  if(!iso)return '';
+  const date=new Date(iso);return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
+}
+byId('kind').onchange=timing;byId('stage').onchange=timing;
 let cards=[], selected=null, dragged=null, busy=false;
 function edit(card,stage){
   if(busy)return;
@@ -17,6 +33,9 @@ function edit(card,stage){
   byId('title').value=card?.title||'';
   byId('notes').value=card?.notes||'';
   byId('stage').value=stage;
+  byId('kind').value=card?.kind||'Task';
+  byId('deadline').value=localDate(card?.deadline);
+  timing();
   byId('remove').hidden=!card;
   byId('error').textContent='';
   editor.showModal();
@@ -26,7 +45,10 @@ function element(tag,cls,content){
 }
 function render(){
   board.replaceChildren();
-  for(const [stage,color] of lanes){
+  byId('done').textContent='Done ('+cards.filter(c=>c.stage==='Done').length+')';
+  byId('done').setAttribute('aria-pressed',completed);byId('active').setAttribute('aria-pressed',!completed);
+  board.classList.toggle('completed',completed);
+  for(const [stage,color] of (completed?[doneLane]:lanes)){
     const lane=element('section','lane',''),head=element('div','lane-head','');
     lane.style.setProperty('--tone',color);
     const group=cards.filter(card=>card.stage===stage);
@@ -35,7 +57,13 @@ function render(){
     title.append(element('span','count',group.length));head.append(title,add);lane.append(head);
     for(const card of group){
       const tile=element('button','card','');tile.draggable=true;
-      tile.append(element('strong','',card.title));if(card.notes)tile.append(element('small','',card.notes));
+      tile.append(element('span','meta',card.kind));tile.append(element('strong','',card.title));if(card.notes)tile.append(element('small','',card.notes));
+      if(card.deadline){
+        const date=new Date(card.deadline), remaining=date-Date.now();
+        const due=card.kind==='Reminder' && remaining<=0 && stage!=='Done';
+        const prefix=due?'Reminder due · ':card.kind==='Countdown' && stage!=='Done'?Math.max(0,Math.ceil(remaining/60000))+'m left · ':'';
+        tile.append(element('time','when'+(due?' due':''),prefix+date.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})));
+      }else if(card.kind==='Countdown')tile.append(element('span','when','Awaiting restart'));
       tile.onclick=()=>edit(card,stage);
       tile.ondragstart=e=>{dragged=card;e.dataTransfer.setData('text/plain',card.id)};
       tile.ondragend=()=>{dragged=null;document.querySelectorAll('.over').forEach(el=>el.classList.remove('over'))};
@@ -70,10 +98,20 @@ async function change(method,card){
     target.textContent=saved?'Card saved. Reload to refresh the board.':err.message;
   }finally{busy=false;byId('form').inert=false;board.inert=false}
 }
-byId('add').onclick=()=>edit(null,'To do');
+byId('active').onclick=()=>{completed=false;render()};
+byId('done').onclick=()=>{completed=true;render()};
+byId('add').onclick=()=>edit(null,'To-Do');
+byId('fail').onclick=()=>change('PATCH',{id:selected.id,version:selected.version,action:'fail'});
 byId('cancel').onclick=()=>editor.close();
 editor.oncancel=e=>{if(busy)e.preventDefault()};
-byId('form').onsubmit=e=>{e.preventDefault();change(selected?'PATCH':'POST',{...selected,title:byId('title').value,notes:byId('notes').value,stage:byId('stage').value})};
+byId('form').onsubmit=e=>{e.preventDefault();change(selected?'PATCH':'POST',{...selected,title:byId('title').value,notes:byId('notes').value,stage:byId('stage').value,kind:byId('kind').value,deadline:!byId('timing').hidden && byId('deadline').value?new Date(byId('deadline').value).toISOString():null})};
 byId('remove').onclick=()=>{if(selected&&confirm('Delete this card?'))change('DELETE',selected)};
+let refreshing=false;
+async function refresh(){
+  if(busy||editor.open||dragged||document.hidden||refreshing)return;
+  refreshing=true;
+  try{await load()}catch(err){statusLine.textContent=err.message}finally{refreshing=false}
+}
+setInterval(refresh,15000);document.addEventListener('visibilitychange',refresh);
 load().catch(err=>{statusLine.textContent=err.message+' Reload to try again.'});
 </script></body></html>
