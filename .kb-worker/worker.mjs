@@ -1,0 +1,81 @@
+import board from "./board.html";
+
+const stages = ["To do", "In progress", "Done"];
+const schema = `CREATE TABLE IF NOT EXISTS kb_cards (
+  id TEXT PRIMARY KEY, title TEXT NOT NULL, notes TEXT NOT NULL,
+  stage TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, created TEXT NOT NULL
+)`;
+
+async function sql(env, statement, values = []) {
+  const endpoint = new URL(env.TURSO_DATABASE_URL.replace(/^libsql:/, "https:"));
+  if (endpoint.protocol !== "https:") throw Error("Database configuration");
+  const execute = (sql, args = []) => ({type: "execute", stmt: {sql, args}});
+  const args = values.map(value => ({type: typeof value === "number" ? "integer" : "text", value: String(value)}));
+  const res = await fetch(new URL("/v2/pipeline", endpoint), {
+    method: "POST", redirect: "error",
+    headers: {Authorization: "Bearer " + env.TURSO_AUTH_TOKEN, "Content-Type": "application/json"},
+    body: JSON.stringify({requests: [execute(schema), execute(statement, args), {type: "close"}]})
+  });
+  if (!res.ok) throw Error("Database unavailable");
+  const {results} = await res.json();
+  if (results.some(r => r.type === "error")) throw Error("Query failed");
+  return results[1].response.result;
+}
+
+function reply(body, status = 200, headers = {}) {
+  return new Response(body, {status, headers: {
+    "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow",
+    "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+    ...headers
+  }});
+}
+
+export default {async fetch(request, env) {
+  const url = new URL(request.url);
+  if (url.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(url.hostname)) {
+    url.protocol = "https:";
+    return Response.redirect(url.href, 308);
+  }
+  if (!env.KB_PASSWORD) return reply("Board is not configured.", 503);
+  const secret = new TextEncoder().encode("jesse:" + env.KB_PASSWORD);
+  const expected = "Basic " + btoa(Array.from(secret, b => String.fromCharCode(b)).join(""));
+  const hash = value => crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  const [a, b] = await Promise.all([hash(expected), hash(request.headers.get("Authorization") || "")]);
+  if (!crypto.subtle.timingSafeEqual(a, b)) return reply("Sign in to your board.", 401, {
+    "WWW-Authenticate": 'Basic realm="Personal board", charset="UTF-8"'
+  });
+  if (["/kb", "/kb/"].includes(url.pathname) && request.method === "GET") {
+    return reply(board, 200, {"Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"});
+  }
+  if (url.pathname !== "/kb/cards") return reply("Not found", 404);
+  if (!env.TURSO_DATABASE_URL || !env.TURSO_AUTH_TOKEN) return reply("Database is not configured.", 503);
+  try {
+    if (request.method === "GET") {
+      const result = await sql(env, "SELECT id,title,notes,stage,version FROM kb_cards ORDER BY created,id");
+      const cards = result.rows.map(row => Object.fromEntries(row.map((cell, i) =>
+        [result.cols[i].name, cell.type === "integer" ? Number(cell.value) : cell.value])));
+      return reply(JSON.stringify(cards), 200, {"Content-Type": "application/json"});
+    }
+    if (!["POST","PATCH","DELETE"].includes(request.method)) return reply("Unsupported method", 405);
+    if (request.headers.get("Origin") !== url.origin ||
+        request.headers.get("Content-Type")?.split(";")[0] !== "application/json") return reply("Invalid origin or content type", 403);
+    let card;
+    try { card = await request.json(); } catch { return reply("Invalid JSON", 400); }
+    if (!card || typeof card !== "object") return reply("Invalid card", 400);
+    const {id, version, title, notes, stage} = card;
+    if (request.method !== "POST" && (typeof id !== "string" || !Number.isSafeInteger(version))) return reply("Invalid card reference", 400);
+    let result;
+    if (request.method === "DELETE") {
+      result = await sql(env, "DELETE FROM kb_cards WHERE id=? AND version=?", [id, version]);
+    } else {
+      if (typeof title !== "string" || !title.trim() || title.length > 160 || typeof notes !== "string" || notes.length > 5000 || !stages.includes(stage)) return reply("Check the title, notes and column.", 400);
+      if (request.method === "POST") {
+        await sql(env, "INSERT INTO kb_cards(id,title,notes,stage,created) VALUES(?,?,?,?,?)", [crypto.randomUUID(), title.trim(), notes, stage, new Date().toISOString()]);
+        return reply(null, 201);
+      }
+      result = await sql(env, "UPDATE kb_cards SET title=?,notes=?,stage=?,version=version+1 WHERE id=? AND version=?", [title.trim(), notes, stage, id, version]);
+    }
+    return result.affected_row_count ? reply(null, 204) : reply("Card changed in another tab. Reopen it to edit the latest version.", 409);
+  } catch { return reply("Turso is unavailable. Reload to check the latest board.", 503); }
+}};

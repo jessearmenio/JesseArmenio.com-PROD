@@ -1,0 +1,6 @@
+.kb-worker/
+.git/
+**/.dev.vars*
+**/.env*
+**/.wrangler/
+node_modules/

@@ -1,0 +1,14 @@
+name = "jessearmenio-kb"
+main = "worker.mjs"
+compatibility_date = "2026-05-15"
+workers_dev = false
+preview_urls = false
+routes = [
+  { pattern = "jessearmenio.com/kb", zone_name = "jessearmenio.com" },
+  { pattern = "jessearmenio.com/kb/*", zone_name = "jessearmenio.com" }
+]
+
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true
