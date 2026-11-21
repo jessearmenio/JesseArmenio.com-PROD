@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#101416"><title>Personal board | Jesse Armenio</title>
+<style>
+:root {color-scheme:dark;--bg:#0c1018;--panel:#131925;--line:#2a3344;--soft:#a4b1c4;--mint:#9cebd0;accent-color:var(--mint)}
+* {box-sizing:border-box}
+body {margin:0;background:radial-gradient(ellipse at 12% 0,#1c343c 0,transparent 43rem),var(--bg);color:#f3f6fb;font:15px/1.5 "Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
+main {max-width:1800px;margin:auto;padding:0 clamp(16px,3.6vw,64px) 50px}
+nav,header,.lane-head,.toolbar,.views,footer,footer div,.timer-top {display:flex;align-items:center;gap:12px}
+nav,header,.lane-head,footer,.toolbar,.timer-top {justify-content:space-between}
+nav {padding:18px 0;border-bottom:1px solid var(--line);font-size:13px;color:var(--soft)}
+nav a {color:inherit;text-decoration:none;font-weight:700}
+header {padding:clamp(26px,4vw,62px) 0 24px}
+h1,h2,p {margin:0}
+h1 {font-size:clamp(34px,4.5vw,66px);letter-spacing:-.065em;line-height:1.05}
+#summary {color:var(--soft);margin-top:8px}
+button,input,select,textarea {font:inherit;color:inherit}
+button {cursor:pointer;border:1px solid var(--line);border-radius:9px;background:#202937;padding:8px 13px}
+button:disabled {opacity:.5}
+.primary {background:var(--mint);border-color:var(--mint);color:#103a2c;font-weight:700}
+.toolbar {margin:8px 0 20px;flex-wrap:wrap}
+.views {gap:3px;padding:4px;border-radius:11px;background:#0c121c;border:1px solid var(--line)}
+.views button {background:transparent;border:none;color:var(--soft);font-size:13px;font-weight:650}
+.views [aria-pressed=true] {background:#2e3b4d;color:#fff}
+#search {width:min(220px,100%);margin:0}
+.board {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-items:stretch}
+.lane {border:1px solid var(--line);border-radius:15px;background:linear-gradient(170deg,color-mix(in srgb,var(--tone) 8%,var(--panel)),var(--panel) 180px);padding:12px;min-height:40vh}
+.lane-head {margin:2px 0 16px}
+.lane h2 {font-size:14px;letter-spacing:-.025em}
+.lane h2:before {content:"";display:inline-block;width:8px;height:8px;background:var(--tone);border-radius:50%;margin-right:7px}
+.count {margin-left:7px;color:var(--soft);font:12px ui-monospace,monospace}
+.plus {padding:2px 8px;background:transparent}
+.card {display:block;text-align:left;width:100%;border:1px solid #334052;background:linear-gradient(145deg,#202b3a,#1a222f);border-radius:11px;padding:14px;margin-bottom:10px;overflow-wrap:anywhere;box-shadow:0 4px 12px #05090f30}
+.card strong {display:block;font-size:16px;line-height:1.3;letter-spacing:-.025em}
+.card small {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:var(--soft);margin-top:5px;white-space:pre-line}
+.meta {display:inline-block;color:var(--tone);font-size:11px;font-weight:750;letter-spacing:.045em;margin-bottom:8px;text-transform:uppercase}
+.when,.empty,.timer-top {display:block;font-size:12px;color:var(--soft)}
+.when {margin-top:9px}
+.empty {border:1px dashed var(--line);border-radius:9px;text-align:center;padding:18px 4px}
+.timer {display:block;border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.timer-top {display:flex;font-size:11px}
+.digits {display:block;font:650 clamp(15px,1.23vw,22px)/1.5 ui-monospace,monospace;font-variant-numeric:tabular-nums;color:#eef7ff;letter-spacing:-.055em}
+progress {display:block;width:100%;height:5px;border:none;border-radius:10px;overflow:hidden;margin:7px 0 0;background:#354254;color:var(--tone)}
+progress::-webkit-progress-bar {background:#354254}
+progress::-webkit-progress-value {background:var(--tone)}
+progress::-moz-progress-bar {background:var(--tone)}
+.over {outline:2px dashed var(--tone);outline-offset:-4px}
+.completed {grid-template-columns:1fr}
+.completed .lane {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));align-content:start;gap:10px}
+.completed .lane-head,.completed .empty {grid-column:1/-1}
+dialog {background:#151e2b;border:1px solid #435268;border-radius:18px;width:min(490px,94vw);color:inherit;padding:24px;max-height:92dvh}
+dialog::backdrop {background:#050910b8;backdrop-filter:blur(5px)}
+dialog h2 {letter-spacing:-.05em;font-size:28px}
+label,legend {display:block;font-size:13px;font-weight:650;color:#c9d3df}
+label {margin:12px 0}
+input,select,textarea {display:block;width:100%;margin-top:5px;border:1px solid #39475b;border-radius:8px;padding:9px 11px;background:#0e1520}
+textarea {resize:vertical;min-height:70px}
+fieldset {border:1px solid var(--line);border-radius:9px}
+.goal-inputs {display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.goal-inputs label {margin:4px 0}
+footer {margin-top:20px} footer div {margin-left:auto}
+#remove,.due,.message {color:#ffb49e}
+#status:not(:empty) {padding:8px 0}
+[hidden] {display:none!important}
+:is(button,a,input,textarea,select):focus-visible {outline:2px solid var(--mint);outline-offset:3px}
+@media(hover:hover) {button:hover {border-color:#79918e}.card:hover {border-color:var(--tone);background:#233042}}
+@media(prefers-reduced-motion:no-preference) {.card {transition:transform .15s,border-color .15s}.card:hover {transform:translateY(-2px)}}
+@media(min-width:741px) and (max-width:1240px) {.board:not(.completed) {grid-template-columns:repeat(5,minmax(215px,1fr));overflow-x:auto;padding-bottom:12px}}
+@media(max-width:740px) {.board {grid-template-columns:1fr}.lane {min-height:0}.toolbar {gap:8px}#search {width:min(42vw,190px)}}
+</style></head><body><main><nav><a href="/">Jesse Armenio</a><span>Private workspace</span></nav><header><div><h1>Personal board</h1><p id="summary"></p></div><button class="primary" id="add" disabled>+ Add card</button></header>
+<div class="toolbar"><div class="views"><button id="active" aria-pressed="true">Active</button><button id="done" aria-pressed="false">Done</button></div><input id="search" type="search" placeholder="Find a card…" aria-label="Find cards by title or notes"></div><p role="status" id="status">Loading board…</p><div class="board" id="board"></div></main>
+<dialog id="editor"><form id="form"><h2 id="heading">New card</h2><label>Title<input id="title" maxlength="160" required autofocus></label><label>Notes<textarea id="notes" maxlength="5000"></textarea></label><label>Type<select id="kind"><option>Task</option><option>To-do</option><option>Reminder</option><option>Event</option><option>Countdown</option><option>Stopwatch</option></select></label><label id="timing"><span id="dateLabel"></span><input id="deadline" type="datetime-local"></label><fieldset id="goal" hidden><legend>Stopwatch goal (optional)</legend><div class="goal-inputs">
+<label>Hours<input id="hours" type="number" min="0" step="1"></label>
+<label>Minutes<input id="minutes" type="number" min="0" max="59" step="1"></label>
+<label>Seconds<input id="seconds" type="number" min="0" max="59" step="1"></label></div></fieldset><label>Column<select id="stage"></select></label><button id="stop" type="button" hidden>Stop and move to Done</button><button id="fail" type="button" hidden>Mark countdown failed</button><p id="error" class="message" role="alert"></p><footer><button type="button" id="remove">Delete</button><div><button type="button" id="cancel">Cancel</button><button class="primary" id="save">Save card</button></div></footer></form></dialog>
+<script>
+const byId=id=>document.getElementById(id);
+const board=byId('board'), editor=byId('editor'), statusLine=byId('status');
+const lanes=[['Backlog/Ideas','#bcc7d7'],['To-Do','#87bafa'],['In-Progress','#eac27b'],['Highest Priority','#ff988d'],['Home stretch','#84d6af']];
+const doneLane=['Done','#3d8064'];
+for(const [name] of [...lanes,doneLane])byId('stage').add(new Option(name,name));
+let completed=false;
+function timing(){
+  const kind=byId('kind').value;
+  byId('timing').hidden=!['Event','Countdown','Reminder'].includes(kind);
+  byId('goal').hidden=kind!=='Stopwatch';
+  byId('goal').disabled=kind!=='Stopwatch';
+  byId('dateLabel').textContent=({Event:'Event time',Reminder:'Remind me at',Countdown:'Countdown ends'})[kind]||'';
+  byId('deadline').required=!byId('timing').hidden && !(kind==='Countdown' && selected?.kind==='Countdown' && !selected.deadline && byId('stage').value==='To-Do');
+  byId('stop').hidden=!(selected?.kind==='Stopwatch' && selected.stage!=='Done' && kind==='Stopwatch');
+  byId('fail').hidden=!(selected?.kind==='Countdown' && kind==='Countdown' && (selected.deadline || selected.stage==='Done'));
+}
+function localDate(iso){
+  if(!iso)return '';
+  const date=new Date(iso);return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
+}
+byId('kind').onchange=timing;byId('stage').onchange=timing;
+let cards=[], selected=null, dragged=null, busy=false, loadId=0;
+function edit(card,stage){
+  if(busy)return;
+  selected=card;
+  byId('heading').textContent=card?'Edit card':'New card';
+  byId('title').value=card?.title||'';
+  byId('notes').value=card?.notes||'';
+  byId('stage').value=stage;
+  byId('kind').value=card?.kind||'Task';
+  byId('deadline').value=localDate(card?.deadline);
+  const seconds = card?.kind==='Stopwatch' ? goalSeconds(card) : 0;
+  byId('hours').value=Math.floor(seconds/3600)||'';
+  byId('minutes').value=Math.floor(seconds/60)%60||'';
+  byId('seconds').value=seconds%60||'';
+  timing();
+  byId('remove').hidden=!card;
+  byId('error').textContent='';
+  editor.showModal();
+}
+function element(tag,cls,content){
+  const el=document.createElement(tag);el.className=cls;el.textContent=content;return el;
+}
+function goalSeconds(card){
+  return card.deadline ? Math.round((Date.parse(card.deadline)-Date.parse(card.started))/1000) : null;
+}
+
+// Anchor each whole month to the original day, clamped to the destination month.
+function duration(from,to){
+  const first=new Date(from), last=new Date(Math.max(from,to));
+  let months=(last.getUTCFullYear()-first.getUTCFullYear())*12+last.getUTCMonth()-first.getUTCMonth();
+  function afterMonths(count){
+    const day=new Date(from);
+    day.setUTCDate(1);
+    day.setUTCMonth(day.getUTCMonth()+count);
+    const end=new Date(day);
+    end.setUTCMonth(end.getUTCMonth()+1,0);
+    day.setUTCDate(Math.min(first.getUTCDate(),end.getUTCDate()));
+    return day;
+  }
+  if(afterMonths(months)>last)months--;
+  let seconds=Math.floor((last-afterMonths(months))/1000);
+  const units=[[months,'mo']];
+  for(const [size,label] of [[86400,'d'],[3600,'h'],[60,'m']]){
+    units.push([Math.floor(seconds/size),label]);
+    seconds%=size;
+  }
+  return [...units.filter(([n])=>n),[seconds,'s']].map(([n,label])=>n+label).join(' ');
+}
+const timers=[];
+function timerTile(card){
+  const box=element('span','timer',''),top=element('span','timer-top','');
+  const label=element('span','',''), percent=element('span','','');
+  const digits=element('span','digits',''),bar=document.createElement('progress');
+  bar.max=100;bar.setAttribute('aria-label','Timer progress');
+  top.append(label,percent);box.append(top,digits);
+  const start=Date.parse(card.started),end=Date.parse(card.deadline);
+  const countdown=card.kind==='Countdown';
+  if(Number.isFinite(end))box.append(bar);
+  const tick=()=>{
+    const clock=card.stage==='Done' ? Date.parse(card.stopped || card.deadline || card.started) : Date.now();
+    const now=Number.isFinite(end)?Math.min(clock,end):clock;
+    const reached=now>=end;
+    label.textContent=countdown?(reached?'Countdown complete':'Time remaining'):(reached?'Goal reached':card.stage==='Done'?'Stopped':'Elapsed');
+    digits.textContent=countdown?duration(now,end):duration(start,now);
+    if(Number.isFinite(end)){
+      bar.value=reached?100:Math.max(0,Math.min(99.99,100*(now-start)/Math.max(1,end-start)));
+      percent.textContent=Math.floor(bar.value)+'%';
+    }
+  };
+  timers.push(tick);tick();
+  return box;
+}
+function render(){
+  timers.length=0;
+  const query=byId('search').value.trim().toLowerCase();
+  const visible=cards.filter(card=>(card.title+' '+card.notes).toLowerCase().includes(query));
+  const active=cards.filter(card=>card.stage!=='Done');
+  const running=active.filter(card=>(card.kind==='Countdown'&&card.deadline)||card.kind==='Stopwatch').length;
+  byId('summary').textContent=active.length+' active '+(active.length===1?'card':'cards')+' · '+running+' running '+(running===1?'timer':'timers');
+  board.replaceChildren();
+  byId('done').textContent='Done ('+cards.filter(c=>c.stage==='Done').length+')';
+  byId('done').setAttribute('aria-pressed',completed);byId('active').setAttribute('aria-pressed',!completed);
+  board.classList.toggle('completed',completed);
+  for(const [stage,color] of (completed?[doneLane]:lanes)){
+    const lane=element('section','lane',''),head=element('div','lane-head','');
+    lane.style.setProperty('--tone',color);
+    const group=visible.filter(card=>card.stage===stage);
+    const title=element('h2','',stage), add=element('button','plus','+');
+    add.setAttribute('aria-label','Add card to '+stage);add.onclick=()=>edit(null,stage);
+    title.append(element('span','count',group.length));head.append(title,add);lane.append(head);
+    for(const card of group){
+      const tile=element('button','card','');tile.draggable=true;
+      tile.append(element('span','meta',card.kind));tile.append(element('strong','',card.title));if(card.notes)tile.append(element('small','',card.notes));
+      if(card.kind==='Stopwatch' || (card.kind==='Countdown' && card.deadline))tile.append(timerTile(card));
+      if(card.deadline){
+        const date=new Date(card.deadline), remaining=date-Date.now();
+        const due=card.kind==='Reminder' && remaining<=0 && stage!=='Done';
+        const prefix=due?'Reminder due · ':card.kind==='Stopwatch'?'Goal · ':'';
+        tile.append(element('time','when'+(due?' due':''),prefix+date.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})));
+      }else if(card.kind==='Countdown')tile.append(element('span','when','Awaiting restart'));
+      tile.onclick=()=>edit(card,stage);
+      tile.ondragstart=e=>{dragged=card;e.dataTransfer.setData('text/plain',card.id)};
+      tile.ondragend=()=>{dragged=null;document.querySelectorAll('.over').forEach(el=>el.classList.remove('over'))};
+      lane.append(tile);
+    }
+    lane.ondragover=e=>{if(dragged&&!busy){e.preventDefault();lane.classList.add('over')}};
+    lane.ondragleave=()=>lane.classList.remove('over');
+    lane.ondrop=e=>{e.preventDefault();lane.classList.remove('over');if(dragged&&dragged.stage!==stage)change('PATCH',{...dragged,stage,goalSeconds:dragged.kind==='Stopwatch'?goalSeconds(dragged):null});dragged=null};
+    if(!group.length)lane.append(element('p','empty',query?'No matching cards':'No cards yet.'));
+    board.append(lane);
+  }
+}
+async function load(){
+  const id=++loadId;
+  const res=await fetch('/kb/cards');
+  if(!res.ok)throw Error(await res.text());
+  const next=await res.json();
+  if(id!==loadId)return;
+  if(!board.childElementCount || JSON.stringify(next)!==JSON.stringify(cards)){cards=next;render()}
+  byId('add').disabled=false;statusLine.textContent='';
+}
+async function change(method,card){
+  if(busy)return;
+  busy=true;byId('form').inert=true;board.inert=true;
+  let saved=false;
+  try{
+    const res=await fetch('/kb/cards',{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(card)});
+    if(!res.ok){
+      const message=await res.text();
+      if(res.status===409){await load();if(editor.open)editor.close()}
+      throw Error(message);
+    }
+    saved=true;if(editor.open)editor.close();await load();
+  }catch(err){
+    const target=editor.open?byId('error'):statusLine;
+    target.textContent=saved?'Card saved. Reload to refresh the board.':err.message;
+  }finally{busy=false;byId('form').inert=false;board.inert=false}
+}
+byId('search').oninput=render;
+setInterval(()=>{if(!document.hidden)timers.forEach(tick=>tick())},1000);
+byId('active').onclick=()=>{completed=false;render()};
+byId('done').onclick=()=>{completed=true;render()};
+byId('add').onclick=()=>edit(null,'To-Do');
+byId('stop').onclick=()=>{byId('stage').value='Done';byId('form').requestSubmit()};
+byId('fail').onclick=()=>change('PATCH',{id:selected.id,version:selected.version,action:'fail'});
+byId('cancel').onclick=()=>editor.close();
+editor.oncancel=e=>{if(busy)e.preventDefault()};
+byId('form').onsubmit=e=>{e.preventDefault();change(selected?'PATCH':'POST',{...selected,title:byId('title').value,notes:byId('notes').value,stage:byId('stage').value,kind:byId('kind').value,goalSeconds:(Number(byId('hours').value)*3600+Number(byId('minutes').value)*60+Number(byId('seconds').value))||null,deadline:!byId('timing').hidden && byId('deadline').value?new Date(byId('deadline').value).toISOString():null})};
+byId('remove').onclick=()=>{if(selected&&confirm('Delete this card?'))change('DELETE',selected)};
+let refreshing=false;
+async function refresh(){
+  if(busy||editor.open||dragged||document.hidden||refreshing)return;
+  refreshing=true;
+  try{await load()}catch(err){statusLine.textContent=err.message}finally{refreshing=false}
+}
+setInterval(refresh,15000);document.addEventListener('visibilitychange',refresh);
+load().catch(err=>{statusLine.textContent=err.message+' Reload to try again.'});
+</script></body></html>

@@ -1,3 +1,4 @@
+kanban/
 .kb-worker/
 .git/
 **/.dev.vars*
