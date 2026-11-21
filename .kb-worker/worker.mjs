@@ -16,7 +16,7 @@ async function sql(env, statement, values = []) {
   const execute = (sql, args = []) => ({type: "execute", stmt: {sql, args}});
   const args = values.map(value => (value === null ? {type: "null"} : {type: typeof value === "number" ? "integer" : "text", value: String(value)}));
   const res = await fetch(new URL("/v2/pipeline", endpoint), {
-    method: "POST", redirect: "error",
+    method: "POST", redirect: "manual",
     headers: {Authorization: "Bearer " + env.TURSO_AUTH_TOKEN, "Content-Type": "application/json"},
     body: JSON.stringify({requests: [execute(schema), execute(expire), execute(statement, args), {type: "close"}]})
   });
