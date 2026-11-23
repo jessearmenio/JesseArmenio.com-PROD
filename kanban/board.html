@@ -46,7 +46,7 @@ progress::-webkit-progress-bar {background:#354254}
 progress::-webkit-progress-value {background:var(--tone)}
 progress::-moz-progress-bar {background:var(--tone)}
 .over {outline:2px dashed var(--tone);outline-offset:-4px}
-.card {position:relative;cursor:grab}
+.card {position:relative;cursor:grab;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .dragging {opacity:.45}
 .card[data-edge]::after {content:"";position:absolute;background:var(--tone);height:3px;left:0;right:0;border-radius:2px}
 .card[data-edge=before]::after {top:-6px}
@@ -76,8 +76,14 @@ footer {margin-top:20px;flex-wrap:wrap} footer div {margin-left:auto;flex-wrap:w
 .card-actions {display:flex;flex-wrap:wrap;gap:8px}
 .card-actions:has(button:not([hidden])) {margin-top:14px}
 #finish,#stop {border-color:#548c7b;background:#213e38;color:#b6f6dc}
+.card-menu {position:fixed;z-index:20;width:224px;max-width:calc(100vw - 24px);padding:6px;border:1px solid #435268;border-radius:13px;background:#182231;box-shadow:0 14px 40px #0009;overflow:auto}
+.card-menu p {padding:5px 9px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--soft)}
+.card-menu button {display:block;width:100%;min-height:44px;padding:10px;text-align:left;background:transparent;border-color:transparent}
+.card-menu button:hover,.card-menu button:focus-visible {background:#2c3b4d}
+#menu-complete {color:var(--mint)}
 #toast {position:fixed;z-index:10;bottom:max(24px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:13px 18px;border:1px solid #5b9c88;border-radius:14px;background:#19332e;color:#d5ffef;box-shadow:0 12px 40px #0008;pointer-events:none;font-weight:650;text-align:center}
 #toast:empty {padding:0;border:0;background:transparent;box-shadow:none}
+#toast.is-error {color:#ffcfbf;border-color:#b87c6b;background:#382822}
 #celebration {position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:11}
 .confetti {position:absolute;left:50%;top:55%;width:8px;height:12px;border-radius:2px;background:var(--confetti-color)}
 #remove,.due,.message {color:#ffb49e}
@@ -93,6 +99,7 @@ footer {margin-top:20px;flex-wrap:wrap} footer div {margin-left:auto;flex-wrap:w
   dialog[open] {animation:editor-in .26s cubic-bezier(.2,.8,.2,1)}
   dialog[open]::backdrop {animation:backdrop-in .2s ease-out}
   #toast:not(:empty) {animation:toast-in .3s cubic-bezier(.2,.8,.2,1)}
+  .card-menu:not([hidden]) {animation:backdrop-in .15s ease-out}
   .card.is-new {animation:card-in .45s cubic-bezier(.2,.8,.2,1) backwards}
   .card.is-updated {animation:card-saved .65s ease-out}
   .is-celebrating {animation:done-pop .6s cubic-bezier(.2,.8,.2,1)}
@@ -120,6 +127,7 @@ footer {margin-top:20px;flex-wrap:wrap} footer div {margin-left:auto;flex-wrap:w
 </style></head><body><main><nav><a href="/">Jesse Armenio</a><span>Private workspace</span></nav><header><div><h1>Personal board</h1><p id="summary"></p></div><button class="primary" id="add" disabled>+ Add card</button></header>
 <div class="toolbar"><div class="views"><button id="active" aria-pressed="true">Active</button><button id="done" aria-pressed="false">Done</button></div><input id="search" type="search" placeholder="Find a card…" aria-label="Find cards by title or notes"></div><p role="status" id="status">Loading board…</p><div class="board" id="board"></div></main>
 <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div><div id="celebration" aria-hidden="true"></div>
+<div id="card-menu" class="card-menu" role="menu" aria-label="Card actions" hidden><p id="menu-title" aria-hidden="true"></p><button id="menu-complete" type="button" role="menuitem" tabindex="-1">✓ Mark complete</button><button id="menu-edit" type="button" role="menuitem" tabindex="-1">Edit card</button></div>
 <dialog id="editor" aria-labelledby="heading"><form id="form"><h2 id="heading" tabindex="-1" autofocus>New card</h2><label>Title<input id="title" maxlength="160" required></label><label>Notes<textarea id="notes" maxlength="5000"></textarea></label><label>Type<select id="kind"><option>Task</option><option>To-do</option><option>Reminder</option><option>Event</option><option>Countdown</option><option>Stopwatch</option></select></label><label id="timing"><span id="dateLabel"></span><input id="deadline" type="datetime-local"></label><fieldset id="goal" hidden><legend>Stopwatch goal (optional)</legend><div class="goal-inputs">
 <label>Hours<input id="hours" type="number" min="0" step="1"></label>
 <label>Minutes<input id="minutes" type="number" min="0" max="59" step="1"></label>
@@ -150,6 +158,7 @@ byId('kind').onchange=timing;byId('stage').onchange=timing;
 let cards=[], selected=null, dragged=null, busy=false, loadId=0;
 function edit(card,stage){
   if(busy)return;
+  cancelHold();closeCardMenu(true);
   selected=card;
   byId('heading').textContent=card?'Edit card':'New card';
   byId('title').value=card?.title||'';
@@ -173,8 +182,9 @@ function element(tag,cls,content){
 }
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let toastTimeout;
-function notify(message){
+function notify(message,{error=false}={}){
   clearTimeout(toastTimeout);
+  byId('toast').classList.toggle('is-error',error);
   byId('toast').textContent=message;
   toastTimeout=setTimeout(()=>{byId('toast').textContent=''},4000);
 }
@@ -213,6 +223,121 @@ function cardPositions(){
 function goalSeconds(card){
   return card.deadline ? Math.round((Date.parse(card.deadline)-Date.parse(card.started))/1000) : null;
 }
+
+const cardMenu=byId('card-menu');
+let menuCard=null,menuTrigger=null,holdGesture=null,suppressedCardClick=null;
+const downPointers=new Set();
+function cancelHold(){
+  if(holdGesture)clearTimeout(holdGesture.timer);
+  holdGesture=null;
+}
+function closeCardMenu(restoreFocus=false){
+  const trigger=menuTrigger;
+  cardMenu.hidden=true;
+  trigger?.setAttribute('aria-expanded','false');
+  menuCard=null;menuTrigger=null;
+  if(restoreFocus && trigger?.isConnected)trigger.focus({preventScroll:true});
+}
+function menuItems(){
+  return [...cardMenu.querySelectorAll('button')].filter(button=>!button.hidden && !button.disabled);
+}
+function openCardMenu(card,tile,x,y){
+  if(busy || editor.open || dragged)return;
+  cancelHold();closeCardMenu();++loadId;
+  menuCard=card;menuTrigger=tile;suppressedCardClick=tile;
+  tile.setAttribute('aria-expanded','true');
+  byId('menu-title').textContent=card.title;
+  cardMenu.setAttribute('aria-label','Actions for '+card.title);
+  byId('menu-complete').hidden=card.stage==='Done';
+  const viewport=window.visualViewport;
+  const left=viewport?.offsetLeft||0,top=viewport?.offsetTop||0;
+  const width=viewport?.width||innerWidth,height=viewport?.height||innerHeight;
+  cardMenu.style.maxWidth=Math.max(0,width-24)+'px';
+  cardMenu.style.maxHeight=Math.max(0,height-24)+'px';
+  cardMenu.hidden=false;
+  cardMenu.style.left=Math.max(left+12,Math.min(x,left+width-cardMenu.offsetWidth-12))+'px';
+  cardMenu.style.top=Math.max(top+12,Math.min(y,top+height-cardMenu.offsetHeight-12))+'px';
+  menuItems()[0].focus({preventScroll:true});
+}
+function enableCardMenu(tile,card){
+  tile.setAttribute('aria-haspopup','menu');
+  tile.setAttribute('aria-controls','card-menu');
+  tile.setAttribute('aria-expanded','false');
+  tile.oncontextmenu=e=>{
+    e.preventDefault();
+    if(e.target.closest('.grip') || (menuCard?.id===card.id && !cardMenu.hidden))return;
+    const rect=tile.getBoundingClientRect();
+    openCardMenu(card,tile,e.clientX||rect.left+16,e.clientY||rect.bottom-8);
+  };
+  tile.onkeydown=e=>{
+    if(e.key==='ContextMenu' || (e.key==='F10' && e.shiftKey)){
+      e.preventDefault();
+      const rect=tile.getBoundingClientRect();
+      openCardMenu(card,tile,rect.left+16,rect.bottom-8);
+    }
+  };
+  tile.onpointerdown=e=>{
+    // Touch uses the grip's pointer drag, never the browser's native long-press drag.
+    tile.draggable=e.pointerType==='mouse';
+    if(e.pointerType==='mouse' || e.button!==0 || !e.isPrimary || downPointers.size!==1 || e.target.closest('.grip') || busy || dragged)return;
+    ++loadId;
+    const gesture={pointerId:e.pointerId,tile,card,x:e.clientX,y:e.clientY};
+    gesture.timer=setTimeout(()=>{
+      if(holdGesture===gesture)openCardMenu(card,tile,gesture.x+8,gesture.y+8);
+    },500);
+    holdGesture=gesture;
+  };
+}
+document.addEventListener('pointerdown',e=>{
+  downPointers.add(e.pointerId);
+  cancelHold();suppressedCardClick=null;
+  if(!cardMenu.hidden && !cardMenu.contains(e.target))closeCardMenu();
+},true);
+document.addEventListener('pointermove',e=>{
+  if(holdGesture?.pointerId===e.pointerId && Math.hypot(e.clientX-holdGesture.x,e.clientY-holdGesture.y)>10)cancelHold();
+},true);
+for(const event of ['pointerup','pointercancel'])document.addEventListener(event,e=>{
+  downPointers.delete(e.pointerId);
+  if(holdGesture?.pointerId===e.pointerId)cancelHold();
+},true);
+// The release after a hold must not click the card or the menu underneath the finger.
+document.addEventListener('click',e=>{
+  if(suppressedCardClick && e.detail>0){
+    suppressedCardClick=null;e.preventDefault();e.stopImmediatePropagation();
+  }
+},true);
+document.addEventListener('keydown',e=>{
+  if(cardMenu.hidden)return;
+  if(e.key==='Escape' || e.key==='Tab'){
+    if(e.key==='Escape')e.preventDefault();
+    closeCardMenu(true);
+  }else if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){
+    e.preventDefault();
+    const items=menuItems(),index=items.indexOf(document.activeElement);
+    const next=e.key==='Home'?0:e.key==='End'?items.length-1:(index+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;
+    items[next].focus({preventScroll:true});
+  }
+});
+function dismissCardMenu(){cancelHold();closeCardMenu()}
+document.addEventListener('scroll',e=>{if(!cardMenu.contains(e.target))dismissCardMenu()},true);
+window.addEventListener('resize',dismissCardMenu);
+window.visualViewport?.addEventListener('resize',dismissCardMenu);
+window.visualViewport?.addEventListener('scroll',dismissCardMenu);
+window.addEventListener('blur',()=>{downPointers.clear();dismissCardMenu()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){downPointers.clear();dismissCardMenu()}});
+byId('menu-edit').onclick=()=>{
+  const card=menuCard;
+  if(card)edit(card,card.stage);
+};
+byId('menu-complete').onclick=async()=>{
+  const card=menuCard;
+  if(!card || card.stage==='Done' || busy)return;
+  closeCardMenu();
+  const success=await change('PATCH',{...card,stage:'Done',goalSeconds:card.kind==='Stopwatch'?goalSeconds(card):null});
+  if(!success)notify(statusLine.textContent,{error:true});
+  const tile=[...board.querySelectorAll('.card')].find(tile=>tile.dataset.id===card.id);
+  (tile||byId('done')).focus({preventScroll:true});
+};
 
 // Anchor each whole month to the original day, clamped to the destination month.
 function duration(from,to){
@@ -299,6 +424,7 @@ function endDrag(save){
 function enableDrag(tile,card){
   tile.dataset.id=card.id;
   tile.ondragstart=e=>{
+    dismissCardMenu();
     ++loadId;dragged=card;tile.classList.add('dragging');
     e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',card.id);
   };
@@ -325,6 +451,7 @@ function enableDrag(tile,card){
   grip.onclick=e=>e.stopPropagation();
 }
 function render({previous,positions}={}){
+  dismissCardMenu();
   timers.length=0;
   const query=byId('search').value.trim().toLowerCase();
   const visible=cards.filter(card=>(card.title+' '+card.notes).toLowerCase().includes(query));
@@ -354,6 +481,7 @@ function render({previous,positions}={}){
       }else if(card.kind==='Countdown')tile.append(element('span','when','Awaiting restart'));
       tile.onclick=()=>edit(card,stage);
       enableDrag(tile,card);
+      enableCardMenu(tile,card);
       if(previous && !reducedMotion.matches){
         const old=previous.get(card.id);
         if(!old){
@@ -411,9 +539,11 @@ async function change(method,card){
     saved=true;if(editor.open)editor.close();await load();
     if(finished){notify('✓ Nicely done. One more finished!');celebrate()}
     else notify(method==='POST'?'✦ Card added. Let’s make it happen!':method==='DELETE'?'Card deleted.':card.action==='fail'?'Ready for a fresh start.':card.action==='move'?'↔ Card moved.':'✓ Changes saved. Looking good!');
+    return true;
   }catch(err){
     const target=editor.open?byId('error'):statusLine;
     target.textContent=saved?'Card saved. Reload to refresh the board.':err.message;
+    return false;
   }finally{
     busy=false;byId('form').inert=false;board.inert=false;
     byId('save').textContent='Save card';byId('form').removeAttribute('aria-busy');
@@ -437,7 +567,7 @@ byId('form').onsubmit=e=>{e.preventDefault();change(selected?'PATCH':'POST',{...
 byId('remove').onclick=()=>{if(selected&&confirm('Delete this card?'))change('DELETE',selected)};
 let refreshing=false;
 async function refresh(){
-  if(busy||editor.open||dragged||document.hidden||refreshing)return;
+  if(busy||editor.open||dragged||holdGesture||!cardMenu.hidden||document.hidden||refreshing)return;
   refreshing=true;
   try{await load({announce:true})}catch(err){statusLine.textContent=err.message}finally{refreshing=false}
 }
