@@ -5,3 +5,4 @@ kanban/
 **/.env*
 **/.wrangler/
 node_modules/
+AGENTS.md
