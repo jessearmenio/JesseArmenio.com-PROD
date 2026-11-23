@@ -28,7 +28,9 @@ button:disabled {opacity:.5;cursor:wait}
 .lane h2 {font-size:14px;letter-spacing:-.025em}
 .lane h2:before {content:"";display:inline-block;width:8px;height:8px;background:var(--tone);border-radius:50%;margin-right:7px}
 .count {margin-left:7px;color:var(--soft);font:12px ui-monospace,monospace}
-.plus {padding:2px 8px;background:transparent}
+.plus {position:relative;flex:0 0 auto;width:28px;height:28px;padding:0;background:transparent}
+.plus::before,.plus::after {content:"";position:absolute;top:50%;left:50%;width:10px;height:1.5px;border-radius:1px;background:currentColor;transform:translate(-50%,-50%)}
+.plus::after {transform:translate(-50%,-50%) rotate(90deg)}
 .card {display:block;text-align:left;width:100%;border:1px solid #334052;background:linear-gradient(145deg,#202b3a,#1a222f);border-radius:11px;padding:14px;margin-bottom:10px;overflow-wrap:anywhere;box-shadow:0 4px 12px #05090f30}
 .card strong {display:block;font-size:16px;line-height:1.3;letter-spacing:-.025em}
 .card small {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:var(--soft);margin-top:5px;white-space:pre-line}
@@ -337,7 +339,7 @@ function render({previous,positions}={}){
     const lane=element('section','lane',''),head=element('div','lane-head','');
     lane.style.setProperty('--tone',color);
     const group=visible.filter(card=>card.stage===stage);
-    const title=element('h2','',stage), add=element('button','plus','+');
+    const title=element('h2','',stage), add=element('button','plus','');
     add.setAttribute('aria-label','Add card to '+stage);add.onclick=()=>edit(null,stage);
     title.append(element('span','count',group.length));head.append(title,add);lane.append(head);
     for(const card of group){
