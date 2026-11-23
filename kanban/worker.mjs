@@ -3,12 +3,34 @@ import board from "./board.html";
 const stages = ["Backlog/Ideas", "To-Do", "In-Progress", "Highest Priority", "Home stretch", "Done"];
 const kinds = ["Task", "To-do", "Reminder", "Event", "Countdown", "Stopwatch"];
 const nowSql = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
-const expire = `UPDATE kb_cards SET stage='Done', version=version+1, stopped=deadline
+const expire = `UPDATE kb_cards SET stage='Done', position=NULL, version=version+1, stopped=deadline
   WHERE kind IN ('Countdown','Stopwatch') AND stage!='Done' AND deadline <= ${nowSql}`;
 const schema = `CREATE TABLE IF NOT EXISTS kb_cards (
   id TEXT PRIMARY KEY, title TEXT NOT NULL, notes TEXT NOT NULL,
   kind TEXT NOT NULL, deadline TEXT, stage TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, created TEXT NOT NULL
 )`;
+
+const cardOrder = "position IS NULL, position, created, id";
+// Snapshot the destination order and renumber it in one atomic SQLite statement.
+// Odd slots place the moving card immediately before or after its anchor.
+const moveCard = `WITH destination AS MATERIALIZED (
+  SELECT id, 2 * row_number() OVER (ORDER BY ${cardOrder}) AS slot
+  FROM kb_cards WHERE stage=?1 AND id!=?2
+), placement AS MATERIALIZED (
+  SELECT id, slot FROM destination
+  UNION ALL SELECT ?2, CASE WHEN ?4 IS NULL THEN
+    (SELECT coalesce(max(slot), 0) + 1 FROM destination)
+    ELSE (SELECT slot FROM destination WHERE id=?4) + ?5 END
+), ordered AS MATERIALIZED (
+  SELECT id, row_number() OVER (ORDER BY slot) AS rank FROM placement
+), allowed AS MATERIALIZED (
+  SELECT id FROM kb_cards WHERE id=?2 AND version=?3
+    AND (stage='Done')=(?1='Done')
+    AND (?4 IS NULL OR EXISTS (SELECT 1 FROM destination WHERE id=?4))
+)
+UPDATE kb_cards SET stage=?1, position=ordered.rank,
+  version=version + (kb_cards.id=?2)
+FROM ordered WHERE kb_cards.id=ordered.id AND EXISTS (SELECT 1 FROM allowed)`;
 
 async function query(env, statements) {
   const endpoint = new URL(env.TURSO_DATABASE_URL.replace(/^libsql:/, "https:"));
@@ -29,10 +51,10 @@ async function query(env, statements) {
 async function initialize(env) {
   const columns = async () => (await query(env, [[schema], ["PRAGMA table_info(kb_cards)"]])).rows.map(row => row[1].value);
   const existing = await columns();
-  for (const name of ["started", "stopped"]) {
+  for (const name of ["started", "stopped", "position"]) {
     if (existing.includes(name)) continue;
     try {
-      await query(env, [[`ALTER TABLE kb_cards ADD COLUMN ${name} TEXT`]]);
+      await query(env, [[`ALTER TABLE kb_cards ADD COLUMN ${name} ${name === "position" ? "INTEGER" : "TEXT"}`]]);
     } catch (error) {
       if (!(await columns()).includes(name)) throw error;
     }
@@ -80,7 +102,7 @@ export default {
   if (!env.TURSO_DATABASE_URL || !env.TURSO_AUTH_TOKEN) return reply("Database is not configured.", 503);
   try {
     if (request.method === "GET") {
-      const result = await sql(env, "SELECT id,title,notes,stage,kind,deadline,COALESCE(started,created) AS started,stopped,version FROM kb_cards ORDER BY created,id");
+      const result = await sql(env, "SELECT id,title,notes,stage,kind,deadline,COALESCE(started,created) AS started,stopped,version FROM kb_cards ORDER BY " + cardOrder);
       const cards = result.rows.map(row => Object.fromEntries(row.map((cell, i) =>
         [result.cols[i].name, cell.type === "null" ? null : cell.type === "integer" ? Number(cell.value) : cell.value])));
       return reply(JSON.stringify(cards), 200, {"Content-Type": "application/json"});
@@ -96,8 +118,11 @@ export default {
     let result;
     if (request.method === "DELETE") {
       result = await sql(env, "DELETE FROM kb_cards WHERE id=? AND version=?", [id, version]);
+    } else if (request.method === "PATCH" && card.action === "move") {
+      if (!stages.includes(stage) || (card.anchor !== null && typeof card.anchor !== "string") || typeof card.after !== "boolean") return reply("Invalid card position.", 400);
+      result = await sql(env, moveCard, [stage, id, version, card.anchor, card.after ? 1 : -1]);
     } else if (request.method === "PATCH" && card.action === "fail") {
-      result = await sql(env, "UPDATE kb_cards SET stage='To-Do',deadline=NULL,started=NULL,stopped=NULL,version=version+1 WHERE id=? AND version=? AND kind='Countdown' AND (deadline IS NOT NULL OR stage='Done')", [id, version]);
+      result = await sql(env, "UPDATE kb_cards SET stage='To-Do',position=NULL,deadline=NULL,started=NULL,stopped=NULL,version=version+1 WHERE id=? AND version=? AND kind='Countdown' AND (deadline IS NOT NULL OR stage='Done')", [id, version]);
     } else {
       let deadline = card.deadline ?? null;
       const now = new Date().toISOString();
@@ -128,7 +153,7 @@ export default {
         await sql(env, "INSERT INTO kb_cards(id,title,notes,stage,kind,deadline,created,started,stopped) VALUES(?,?,?,?,?,?,?,?,?)", [crypto.randomUUID(), title.trim(), notes, stage, kind, deadline, now, started, stopped]);
         return reply(null, 201);
       }
-      result = await sql(env, "UPDATE kb_cards SET title=?,notes=?,stage=?,kind=?,deadline=?,started=?,stopped=?,version=version+1 WHERE id=? AND version=?", [title.trim(), notes, stage, kind, deadline, started, stopped, id, version]);
+      result = await sql(env, "UPDATE kb_cards SET position=CASE WHEN stage=? THEN position END,title=?,notes=?,stage=?,kind=?,deadline=?,started=?,stopped=?,version=version+1 WHERE id=? AND version=?", [stage, title.trim(), notes, stage, kind, deadline, started, stopped, id, version]);
     }
     return result.affected_row_count ? reply(null, 204) : reply("Card changed in another tab. Reopen it to edit the latest version.", 409);
   } catch { return reply("Turso is unavailable. Reload to check the latest board.", 503); }

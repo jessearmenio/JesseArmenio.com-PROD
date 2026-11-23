@@ -44,6 +44,15 @@ progress::-webkit-progress-bar {background:#354254}
 progress::-webkit-progress-value {background:var(--tone)}
 progress::-moz-progress-bar {background:var(--tone)}
 .over {outline:2px dashed var(--tone);outline-offset:-4px}
+.card {position:relative;cursor:grab}
+.dragging {opacity:.45}
+.card[data-edge]::after {content:"";position:absolute;background:var(--tone);height:3px;left:0;right:0;border-radius:2px}
+.card[data-edge=before]::after {top:-6px}
+.card[data-edge=after]::after {bottom:-6px}
+.completed .card[data-edge]::after {top:0;bottom:0;width:3px;height:auto}
+.completed .card[data-edge=before]::after {left:-6px;right:auto}
+.completed .card[data-edge=after]::after {right:-6px;left:auto}
+.grip {float:right;touch-action:none;padding:0 8px;color:var(--soft);cursor:grab;user-select:none}
 .completed {grid-template-columns:1fr}
 .completed .lane {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));align-content:start;gap:10px}
 .completed .lane-head,.completed .empty {grid-column:1/-1}
@@ -166,6 +175,70 @@ function timerTile(card){
   timers.push(tick);tick();
   return box;
 }
+let dropTarget;
+function clearTarget(){
+  if(dropTarget){
+    dropTarget.tile?.removeAttribute('data-edge');
+    dropTarget.lane.classList.remove('over');
+    dropTarget=null;
+  }
+}
+function targetAt(x,y){
+  clearTarget();
+  const lane=document.elementFromPoint(x,y)?.closest('.lane');
+  if(!lane || !dragged)return;
+  const siblings=[...lane.querySelectorAll('.card')].filter(tile=>tile.dataset.id!==dragged.id);
+  const horizontal=completed && siblings.some(tile=>tile.offsetTop===siblings[0].offsetTop && tile.offsetLeft!==siblings[0].offsetLeft);
+  let nearest=null, distance=Infinity;
+  for(const tile of siblings){
+    const r=tile.getBoundingClientRect();
+    const score=Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom));
+    if(score<distance){nearest=tile;distance=score}
+  }
+  let after=false;
+  if(nearest){
+    const r=nearest.getBoundingClientRect();
+    after=y>r.bottom || (y>=r.top && (horizontal?x>r.left+r.width/2:y>r.top+r.height/2));
+    nearest.dataset.edge=after?'after':'before';
+  }else lane.classList.add('over');
+  dropTarget={lane,tile:nearest,after};
+}
+function endDrag(save){
+  const target=dropTarget, card=dragged;
+  clearTarget();dragged=null;
+  board.querySelector('.dragging')?.classList.remove('dragging');
+  if(save && target && card){
+    change('PATCH',{action:'move',id:card.id,version:card.version,stage:target.lane.dataset.stage,anchor:target.tile?.dataset.id??null,after:target.after});
+  }
+}
+function enableDrag(tile,card){
+  tile.dataset.id=card.id;
+  tile.ondragstart=e=>{
+    ++loadId;dragged=card;tile.classList.add('dragging');
+    e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',card.id);
+  };
+  tile.ondragend=()=>endDrag(false);
+  const grip=element('span','grip','⠿');
+  grip.title='Drag to reorder';tile.prepend(grip);
+  let touchStart;
+  grip.onpointerdown=e=>{
+    if(e.pointerType==='mouse'||busy)return;
+    touchStart={x:e.clientX,y:e.clientY};
+    e.preventDefault();++loadId;dragged=card;tile.classList.add('dragging');grip.setPointerCapture(e.pointerId);
+  };
+  grip.onpointermove=e=>{
+    if(!grip.hasPointerCapture(e.pointerId))return;
+    if(e.clientY<64 || e.clientY>innerHeight-64)window.scrollBy(0,e.clientY<64?-18:18);
+    targetAt(e.clientX,e.clientY);
+  };
+  grip.onpointerup=e=>{
+    if(!grip.hasPointerCapture(e.pointerId))return;
+    const moved=Math.hypot(e.clientX-touchStart.x,e.clientY-touchStart.y)>5;
+    targetAt(e.clientX,e.clientY);endDrag(moved);
+  };
+  grip.onpointercancel=()=>endDrag(false);
+  grip.onclick=e=>e.stopPropagation();
+}
 function render(){
   timers.length=0;
   const query=byId('search').value.trim().toLowerCase();
@@ -195,13 +268,13 @@ function render(){
         tile.append(element('time','when'+(due?' due':''),prefix+date.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})));
       }else if(card.kind==='Countdown')tile.append(element('span','when','Awaiting restart'));
       tile.onclick=()=>edit(card,stage);
-      tile.ondragstart=e=>{dragged=card;e.dataTransfer.setData('text/plain',card.id)};
-      tile.ondragend=()=>{dragged=null;document.querySelectorAll('.over').forEach(el=>el.classList.remove('over'))};
+      enableDrag(tile,card);
       lane.append(tile);
     }
-    lane.ondragover=e=>{if(dragged&&!busy){e.preventDefault();lane.classList.add('over')}};
-    lane.ondragleave=()=>lane.classList.remove('over');
-    lane.ondrop=e=>{e.preventDefault();lane.classList.remove('over');if(dragged&&dragged.stage!==stage)change('PATCH',{...dragged,stage,goalSeconds:dragged.kind==='Stopwatch'?goalSeconds(dragged):null});dragged=null};
+    lane.dataset.stage=stage;
+    lane.ondragover=e=>{if(dragged&&!busy){e.preventDefault();targetAt(e.clientX,e.clientY)}};
+    lane.ondragleave=e=>{if(!lane.contains(e.relatedTarget))clearTarget()};
+    lane.ondrop=e=>{if(dragged){e.preventDefault();targetAt(e.clientX,e.clientY);endDrag(true)}};
     if(!group.length)lane.append(element('p','empty',query?'No matching cards':'No cards yet.'));
     board.append(lane);
   }
