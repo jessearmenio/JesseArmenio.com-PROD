@@ -15,7 +15,7 @@ h1 {font-size:clamp(34px,4.5vw,66px);letter-spacing:-.065em;line-height:1.05}
 #summary {color:var(--soft);margin-top:8px}
 button,input,select,textarea {font:inherit;color:inherit}
 button {cursor:pointer;border:1px solid var(--line);border-radius:9px;background:#202937;padding:8px 13px}
-button:disabled {opacity:.5}
+button:disabled {opacity:.5;cursor:wait}
 .primary {background:var(--mint);border-color:var(--mint);color:#103a2c;font-weight:700}
 .toolbar {margin:8px 0 20px;flex-wrap:wrap}
 .views {gap:3px;padding:4px;border-radius:11px;background:#0c121c;border:1px solid var(--line)}
@@ -56,31 +56,72 @@ progress::-moz-progress-bar {background:var(--tone)}
 .completed {grid-template-columns:1fr}
 .completed .lane {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));align-content:start;gap:10px}
 .completed .lane-head,.completed .empty {grid-column:1/-1}
-dialog {background:#151e2b;border:1px solid #435268;border-radius:18px;width:min(490px,94vw);color:inherit;padding:24px;max-height:92dvh}
+dialog {background:#151e2b;border:1px solid #435268;border-radius:18px;width:min(490px,calc(100% - 32px));margin:auto;color:inherit;padding:24px;max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain}
 dialog::backdrop {background:#050910b8;backdrop-filter:blur(5px)}
 dialog h2 {letter-spacing:-.05em;font-size:28px}
+dialog h2:focus {outline:none}
 label,legend {display:block;font-size:13px;font-weight:650;color:#c9d3df}
 label {margin:12px 0}
-input,select,textarea {display:block;width:100%;margin-top:5px;border:1px solid #39475b;border-radius:8px;padding:9px 11px;background:#0e1520}
+/* 16px controls prevent Safari's focus zoom while preserving pinch zoom. */
+input,select,textarea {display:block;width:100%;min-width:0;max-width:100%;font-size:max(16px,1rem);line-height:1.35;margin-top:5px;border:1px solid #39475b;border-radius:8px;padding:9px 11px;background:#0e1520}
+input[type=datetime-local] {-webkit-appearance:none;appearance:none;min-height:42px}
+input::-webkit-date-and-time-value {text-align:left;min-height:1.35em}
 textarea {resize:vertical;min-height:70px}
-fieldset {border:1px solid var(--line);border-radius:9px}
+fieldset {min-width:0;border:1px solid var(--line);border-radius:9px}
 .goal-inputs {display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .goal-inputs label {margin:4px 0}
-footer {margin-top:20px} footer div {margin-left:auto}
+footer {margin-top:20px;flex-wrap:wrap} footer div {margin-left:auto;flex-wrap:wrap}
+.card-actions {display:flex;flex-wrap:wrap;gap:8px}
+.card-actions:has(button:not([hidden])) {margin-top:14px}
+#finish,#stop {border-color:#548c7b;background:#213e38;color:#b6f6dc}
+#toast {position:fixed;z-index:10;bottom:max(24px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:13px 18px;border:1px solid #5b9c88;border-radius:14px;background:#19332e;color:#d5ffef;box-shadow:0 12px 40px #0008;pointer-events:none;font-weight:650;text-align:center}
+#toast:empty {padding:0;border:0;background:transparent;box-shadow:none}
+#celebration {position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:11}
+.confetti {position:absolute;left:50%;top:55%;width:8px;height:12px;border-radius:2px;background:var(--confetti-color)}
 #remove,.due,.message {color:#ffb49e}
 #status:not(:empty) {padding:8px 0}
 [hidden] {display:none!important}
 :is(button,a,input,textarea,select):focus-visible {outline:2px solid var(--mint);outline-offset:3px}
 @media(hover:hover) {button:hover {border-color:#79918e}.card:hover {border-color:var(--tone);background:#233042}}
-@media(prefers-reduced-motion:no-preference) {.card {transition:transform .15s,border-color .15s}.card:hover {transform:translateY(-2px)}}
+@media(prefers-reduced-motion:no-preference) {
+  button {transition:transform .16s,background .16s,border-color .16s,box-shadow .16s}
+  button:active:not(:disabled) {transform:scale(.96)}
+  input,select,textarea {transition:border-color .18s,box-shadow .18s}
+  :is(input,select,textarea):focus {border-color:#83cdb6;box-shadow:0 0 0 3px #9cebd010}
+  dialog[open] {animation:editor-in .26s cubic-bezier(.2,.8,.2,1)}
+  dialog[open]::backdrop {animation:backdrop-in .2s ease-out}
+  #toast:not(:empty) {animation:toast-in .3s cubic-bezier(.2,.8,.2,1)}
+  .card.is-new {animation:card-in .45s cubic-bezier(.2,.8,.2,1) backwards}
+  .card.is-updated {animation:card-saved .65s ease-out}
+  .is-celebrating {animation:done-pop .6s cubic-bezier(.2,.8,.2,1)}
+  @media(hover:hover) {.card:hover {transform:translateY(-3px);box-shadow:0 8px 20px #05090f70}.primary:hover {box-shadow:0 0 22px #9cebd02a}.plus:hover {transform:rotate(90deg)}}
+}
+@keyframes editor-in {from {opacity:0;transform:translateY(16px) scale(.98)}to {opacity:1;transform:none}}
+@keyframes backdrop-in {from {opacity:0}to {opacity:1}}
+@keyframes toast-in {from {opacity:0;translate:0 12px}to {opacity:1;translate:0 0}}
+@keyframes card-in {from {opacity:0;transform:translateY(14px) scale(.95)}to {opacity:1;transform:none}}
+@keyframes card-saved {0%,35% {border-color:var(--mint);box-shadow:0 0 0 4px #9cebd022}100% {border-color:#334052;box-shadow:0 4px 12px #05090f30}}
+@keyframes done-pop {45% {transform:scale(1.12);background:#386652}100% {transform:none}}
 @media(min-width:741px) and (max-width:1240px) {.board:not(.completed) {grid-template-columns:repeat(5,minmax(215px,1fr));overflow-x:auto;padding-bottom:12px}}
 @media(max-width:740px) {.board {grid-template-columns:1fr}.lane {min-height:0}.toolbar {gap:8px}#search {width:min(42vw,190px)}}
+@media(max-width:540px) {
+  dialog {padding:18px;max-height:calc(100dvh - 24px)}
+  dialog h2 {font-size:26px;line-height:1.15}
+  dialog label {margin:10px 0}
+  dialog input,dialog select,dialog textarea {padding:8px 10px}
+  dialog textarea {height:64px;min-height:64px}
+  dialog button {min-height:44px;padding:8px 12px;font-size:14px}
+  dialog footer {position:sticky;bottom:-18px;background:#151e2b;margin-top:12px;padding:12px 0 4px;gap:8px}
+  dialog footer div {gap:8px}
+  .plus {min-width:36px;min-height:36px}
+}
 </style></head><body><main><nav><a href="/">Jesse Armenio</a><span>Private workspace</span></nav><header><div><h1>Personal board</h1><p id="summary"></p></div><button class="primary" id="add" disabled>+ Add card</button></header>
 <div class="toolbar"><div class="views"><button id="active" aria-pressed="true">Active</button><button id="done" aria-pressed="false">Done</button></div><input id="search" type="search" placeholder="Find a card…" aria-label="Find cards by title or notes"></div><p role="status" id="status">Loading board…</p><div class="board" id="board"></div></main>
-<dialog id="editor"><form id="form"><h2 id="heading">New card</h2><label>Title<input id="title" maxlength="160" required autofocus></label><label>Notes<textarea id="notes" maxlength="5000"></textarea></label><label>Type<select id="kind"><option>Task</option><option>To-do</option><option>Reminder</option><option>Event</option><option>Countdown</option><option>Stopwatch</option></select></label><label id="timing"><span id="dateLabel"></span><input id="deadline" type="datetime-local"></label><fieldset id="goal" hidden><legend>Stopwatch goal (optional)</legend><div class="goal-inputs">
+<div id="toast" role="status" aria-live="polite" aria-atomic="true"></div><div id="celebration" aria-hidden="true"></div>
+<dialog id="editor" aria-labelledby="heading"><form id="form"><h2 id="heading" tabindex="-1" autofocus>New card</h2><label>Title<input id="title" maxlength="160" required></label><label>Notes<textarea id="notes" maxlength="5000"></textarea></label><label>Type<select id="kind"><option>Task</option><option>To-do</option><option>Reminder</option><option>Event</option><option>Countdown</option><option>Stopwatch</option></select></label><label id="timing"><span id="dateLabel"></span><input id="deadline" type="datetime-local"></label><fieldset id="goal" hidden><legend>Stopwatch goal (optional)</legend><div class="goal-inputs">
 <label>Hours<input id="hours" type="number" min="0" step="1"></label>
 <label>Minutes<input id="minutes" type="number" min="0" max="59" step="1"></label>
-<label>Seconds<input id="seconds" type="number" min="0" max="59" step="1"></label></div></fieldset><label>Column<select id="stage"></select></label><button id="stop" type="button" hidden>Stop and move to Done</button><button id="fail" type="button" hidden>Mark countdown failed</button><p id="error" class="message" role="alert"></p><footer><button type="button" id="remove">Delete</button><div><button type="button" id="cancel">Cancel</button><button class="primary" id="save">Save card</button></div></footer></form></dialog>
+<label>Seconds<input id="seconds" type="number" min="0" max="59" step="1"></label></div></fieldset><label>Column<select id="stage"></select></label><div class="card-actions"><button id="finish" type="button" hidden>✓ Mark complete</button><button id="stop" type="button" hidden>✓ Stop and finish</button><button id="fail" type="button" hidden>Mark countdown failed</button></div><p id="error" class="message" role="alert"></p><footer><button type="button" id="remove">Delete</button><div><button type="button" id="cancel">Cancel</button><button class="primary" id="save">Save card</button></div></footer></form></dialog>
 <script>
 const byId=id=>document.getElementById(id);
 const board=byId('board'), editor=byId('editor'), statusLine=byId('status');
@@ -96,6 +137,7 @@ function timing(){
   byId('dateLabel').textContent=({Event:'Event time',Reminder:'Remind me at',Countdown:'Countdown ends'})[kind]||'';
   byId('deadline').required=!byId('timing').hidden && !(kind==='Countdown' && selected?.kind==='Countdown' && !selected.deadline && byId('stage').value==='To-Do');
   byId('stop').hidden=!(selected?.kind==='Stopwatch' && selected.stage!=='Done' && kind==='Stopwatch');
+  byId('finish').hidden=!selected || selected.stage==='Done' || !byId('stop').hidden;
   byId('fail').hidden=!(selected?.kind==='Countdown' && kind==='Countdown' && (selected.deadline || selected.stage==='Done'));
 }
 function localDate(iso){
@@ -121,9 +163,50 @@ function edit(card,stage){
   byId('remove').hidden=!card;
   byId('error').textContent='';
   editor.showModal();
+  editor.scrollTop=0;
+  byId('heading').focus({preventScroll:true});
 }
 function element(tag,cls,content){
   const el=document.createElement(tag);el.className=cls;el.textContent=content;return el;
+}
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let toastTimeout;
+function notify(message){
+  clearTimeout(toastTimeout);
+  byId('toast').textContent=message;
+  toastTimeout=setTimeout(()=>{byId('toast').textContent=''},4000);
+}
+function celebrate(){
+  if(reducedMotion.matches)return;
+  const done=byId('done');
+  done.classList.remove('is-celebrating');
+  void done.offsetWidth;
+  done.classList.add('is-celebrating');
+  done.addEventListener('animationend',()=>done.classList.remove('is-celebrating'),{once:true});
+  const layer=byId('celebration');
+  layer.replaceChildren();
+  for(let i=0;i<28;i++){
+    const piece=element('i','confetti','');
+    piece.style.setProperty('--confetti-color',['#9cebd0','#87bafa','#eac27b','#ff988d'][i%4]);
+    layer.append(piece);
+    const x=(Math.random()-.5)*Math.min(innerWidth*.9,620), y=-90-Math.random()*180;
+    const animation=piece.animate([
+      {transform:'translate(-50%,0) scale(.2) rotate(0deg)',opacity:0},
+      {transform:`translate(${x*.6}px,${y}px) scale(1) rotate(${i*31}deg)`,opacity:1,offset:.35},
+      {transform:`translate(${x}px,${160+Math.random()*150}px) scale(.6) rotate(${i*67}deg)`,opacity:0}
+    ],{duration:850+Math.random()*450,easing:'cubic-bezier(.15,.65,.4,1)'});
+    animation.finished.then(()=>piece.remove(),()=>piece.remove());
+  }
+}
+reducedMotion.addEventListener('change',()=>{
+  if(reducedMotion.matches){
+    byId('celebration').replaceChildren();
+    byId('done').classList.remove('is-celebrating');
+    board.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
+  }
+});
+function cardPositions(){
+  return new Map([...board.querySelectorAll('.card')].map(tile=>[tile.dataset.id,tile.getBoundingClientRect()]));
 }
 function goalSeconds(card){
   return card.deadline ? Math.round((Date.parse(card.deadline)-Date.parse(card.started))/1000) : null;
@@ -239,7 +322,7 @@ function enableDrag(tile,card){
   grip.onpointercancel=()=>endDrag(false);
   grip.onclick=e=>e.stopPropagation();
 }
-function render(){
+function render({previous,positions}={}){
   timers.length=0;
   const query=byId('search').value.trim().toLowerCase();
   const visible=cards.filter(card=>(card.title+' '+card.notes).toLowerCase().includes(query));
@@ -269,6 +352,13 @@ function render(){
       }else if(card.kind==='Countdown')tile.append(element('span','when','Awaiting restart'));
       tile.onclick=()=>edit(card,stage);
       enableDrag(tile,card);
+      if(previous && !reducedMotion.matches){
+        const old=previous.get(card.id);
+        if(!old){
+          tile.classList.add('is-new');
+          tile.style.animationDelay=Math.min(group.indexOf(card)*35,175)+'ms';
+        }else if(JSON.stringify(old)!==JSON.stringify(card))tile.classList.add('is-updated');
+      }
       lane.append(tile);
     }
     lane.dataset.stage=stage;
@@ -278,19 +368,36 @@ function render(){
     if(!group.length)lane.append(element('p','empty',query?'No matching cards':'No cards yet.'));
     board.append(lane);
   }
+  if(positions && !reducedMotion.matches){
+    for(const tile of board.querySelectorAll('.card')){
+      const before=positions.get(tile.dataset.id);
+      if(!before)continue;
+      const after=tile.getBoundingClientRect(),x=before.left-after.left,y=before.top-after.top;
+      if(x || y)tile.animate([{translate:`${x}px ${y}px`},{translate:'0 0'}],{duration:320,easing:'cubic-bezier(.2,.8,.2,1)'});
+    }
+  }
 }
-async function load(){
+async function load({announce=false}={}){
   const id=++loadId;
   const res=await fetch('/kb/cards');
   if(!res.ok)throw Error(await res.text());
   const next=await res.json();
   if(id!==loadId)return;
-  if(!board.childElementCount || JSON.stringify(next)!==JSON.stringify(cards)){cards=next;render()}
+  if(!board.childElementCount || JSON.stringify(next)!==JSON.stringify(cards)){
+    const previous=new Map(cards.map(card=>[card.id,card])), positions=cardPositions();
+    const finished=next.filter(card=>card.stage==='Done' && previous.has(card.id) && previous.get(card.id).stage!=='Done');
+    cards=next;render({previous,positions});
+    if(announce && finished.length){notify(finished.length===1?'✓ Card complete. Nicely done!':`✓ ${finished.length} cards finished. Nicely done!`);celebrate()}
+  }
   byId('add').disabled=false;statusLine.textContent='';
 }
 async function change(method,card){
   if(busy)return;
+  ++loadId;
+  const before=cards.find(item=>item.id===card.id), wasEditing=editor.open;
+  const finished=method!=='DELETE' && card.stage==='Done' && before?.stage!=='Done';
   busy=true;byId('form').inert=true;board.inert=true;
+  byId('save').textContent='Saving…';byId('form').setAttribute('aria-busy','true');
   let saved=false;
   try{
     const res=await fetch('/kb/cards',{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(card)});
@@ -300,10 +407,19 @@ async function change(method,card){
       throw Error(message);
     }
     saved=true;if(editor.open)editor.close();await load();
+    if(finished){notify('✓ Nicely done. One more finished!');celebrate()}
+    else notify(method==='POST'?'✦ Card added. Let’s make it happen!':method==='DELETE'?'Card deleted.':card.action==='fail'?'Ready for a fresh start.':card.action==='move'?'↔ Card moved.':'✓ Changes saved. Looking good!');
   }catch(err){
     const target=editor.open?byId('error'):statusLine;
     target.textContent=saved?'Card saved. Reload to refresh the board.':err.message;
-  }finally{busy=false;byId('form').inert=false;board.inert=false}
+  }finally{
+    busy=false;byId('form').inert=false;board.inert=false;
+    byId('save').textContent='Save card';byId('form').removeAttribute('aria-busy');
+    if(wasEditing && !editor.open){
+      const tile=[...board.querySelectorAll('.card')].find(tile=>tile.dataset.id===card.id);
+      (tile || (finished?byId('done'):byId('add'))).focus({preventScroll:true});
+    }
+  }
 }
 byId('search').oninput=render;
 setInterval(()=>{if(!document.hidden)timers.forEach(tick=>tick())},1000);
@@ -311,6 +427,7 @@ byId('active').onclick=()=>{completed=false;render()};
 byId('done').onclick=()=>{completed=true;render()};
 byId('add').onclick=()=>edit(null,'To-Do');
 byId('stop').onclick=()=>{byId('stage').value='Done';byId('form').requestSubmit()};
+byId('finish').onclick=()=>{byId('stage').value='Done';byId('form').requestSubmit()};
 byId('fail').onclick=()=>change('PATCH',{id:selected.id,version:selected.version,action:'fail'});
 byId('cancel').onclick=()=>editor.close();
 editor.oncancel=e=>{if(busy)e.preventDefault()};
@@ -320,7 +437,7 @@ let refreshing=false;
 async function refresh(){
   if(busy||editor.open||dragged||document.hidden||refreshing)return;
   refreshing=true;
-  try{await load()}catch(err){statusLine.textContent=err.message}finally{refreshing=false}
+  try{await load({announce:true})}catch(err){statusLine.textContent=err.message}finally{refreshing=false}
 }
 setInterval(refresh,15000);document.addEventListener('visibilitychange',refresh);
 load().catch(err=>{statusLine.textContent=err.message+' Reload to try again.'});
