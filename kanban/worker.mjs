@@ -1,6 +1,8 @@
 import board from "./board.html";
 
-const stages = ["Backlog/Ideas", "To-Do", "In-Progress", "Highest Priority", "Home stretch", "Done"];
+const goals = "Self-Improvement Goals";
+const fallback = (exclude = "NULL") => `(SELECT name FROM kb_lanes WHERE name!='Done' AND name IS NOT ${exclude}
+  ORDER BY name='To-Do' DESC, name='Self-Improvement Goals', rowid LIMIT 1)`;
 const kinds = ["Task", "To-do", "Reminder", "Event", "Countdown", "Stopwatch"];
 const nowSql = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
 const expire = `UPDATE kb_cards SET stage='Done', position=NULL, version=version+1, stopped=deadline
@@ -25,6 +27,7 @@ const moveCard = `WITH destination AS MATERIALIZED (
   SELECT id, row_number() OVER (ORDER BY slot) AS rank FROM placement
 ), allowed AS MATERIALIZED (
   SELECT id FROM kb_cards WHERE id=?2 AND version=?3
+    AND EXISTS (SELECT 1 FROM kb_lanes WHERE name=?1 COLLATE BINARY)
     AND (stage='Done')=(?1='Done')
     AND (?4 IS NULL OR EXISTS (SELECT 1 FROM destination WHERE id=?4))
 )
@@ -59,6 +62,15 @@ async function initialize(env) {
       if (!(await columns()).includes(name)) throw error;
     }
   }
+  await query(env, [
+    ["CREATE TABLE IF NOT EXISTS kb_lanes (name TEXT PRIMARY KEY COLLATE NOCASE)"],
+    [`CREATE TRIGGER IF NOT EXISTS kb_migrate_home AFTER INSERT ON kb_lanes WHEN NEW.name='Done'
+      BEGIN UPDATE kb_cards SET stage='To-Do',position=NULL,version=version+1 WHERE stage='Home stretch'; END`],
+    [`INSERT INTO kb_lanes(name) SELECT column1 FROM (VALUES ('Backlog/Ideas'),('To-Do'),('In-Progress'),('Highest Priority'),(?),('Done'))
+      WHERE NOT EXISTS (SELECT 1 FROM kb_lanes WHERE name='Done')`, [goals]],
+    [`CREATE TRIGGER IF NOT EXISTS kb_move_removed BEFORE DELETE ON kb_lanes
+      BEGIN UPDATE kb_cards SET stage=${fallback("OLD.name")},position=NULL,version=version+1 WHERE stage=OLD.name; END`]
+  ]);
 }
 
 let ready;
@@ -98,10 +110,15 @@ export default {
     return reply(board, 200, {"Content-Type": "text/html; charset=utf-8",
       "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"});
   }
-  if (url.pathname !== "/kb/cards") return reply("Not found", 404);
+  const lanesRoute = url.pathname === "/kb/columns";
+  if (!lanesRoute && url.pathname !== "/kb/cards") return reply("Not found", 404);
   if (!env.TURSO_DATABASE_URL || !env.TURSO_AUTH_TOKEN) return reply("Database is not configured.", 503);
   try {
     if (request.method === "GET") {
+      if (lanesRoute) {
+        const result = await sql(env, "SELECT name FROM kb_lanes WHERE name!='Done' ORDER BY name=? COLLATE NOCASE,rowid", [goals]);
+        return Response.json(result.rows.map(row => row[0].value), {headers: {"Cache-Control": "private, no-store"}});
+      }
       const result = await sql(env, "SELECT id,title,notes,stage,kind,deadline,COALESCE(started,created) AS started,stopped,version FROM kb_cards ORDER BY " + cardOrder);
       const cards = result.rows.map(row => Object.fromEntries(row.map((cell, i) =>
         [result.cols[i].name, cell.type === "null" ? null : cell.type === "integer" ? Number(cell.value) : cell.value])));
@@ -113,25 +130,38 @@ export default {
     let card;
     try { card = await request.json(); } catch { return reply("Invalid JSON", 400); }
     if (!card || typeof card !== "object") return reply("Invalid card", 400);
+    if (lanesRoute) {
+      const name = typeof card.name === "string" ? card.name.trim() : "";
+      if (!name || name.length > 60 || name.toLowerCase() === "done") return reply("Choose a column name of 1 to 60 characters other than Done.", 400);
+      if (request.method === "POST") {
+        const added = await sql(env, "INSERT OR IGNORE INTO kb_lanes(name) VALUES(?)", [name]);
+        return added.affected_row_count ? reply(null, 201) : reply("That column already exists.", 409);
+      }
+      if (request.method !== "DELETE") return reply("Unsupported method", 405);
+      const removed = await sql(env, `DELETE FROM kb_lanes WHERE name=?1 AND ${fallback("?1")} IS NOT NULL`, [name]);
+      return removed.affected_row_count ? reply(null, 204) : reply("Keep at least one active column. Refresh to see current columns.", 409);
+    }
     const {id, version, title, notes, stage, kind} = card;
     if (request.method !== "POST" && (typeof id !== "string" || !Number.isSafeInteger(version))) return reply("Invalid card reference", 400);
     let result;
     if (request.method === "DELETE") {
       result = await sql(env, "DELETE FROM kb_cards WHERE id=? AND version=?", [id, version]);
     } else if (request.method === "PATCH" && card.action === "move") {
-      if (!stages.includes(stage) || (card.anchor !== null && typeof card.anchor !== "string") || typeof card.after !== "boolean") return reply("Invalid card position.", 400);
+      if (typeof stage !== "string" || (card.anchor !== null && typeof card.anchor !== "string") || typeof card.after !== "boolean") return reply("Invalid card position.", 400);
       result = await sql(env, moveCard, [stage, id, version, card.anchor, card.after ? 1 : -1]);
     } else if (request.method === "PATCH" && card.action === "fail") {
-      result = await sql(env, "UPDATE kb_cards SET stage='To-Do',position=NULL,deadline=NULL,started=NULL,stopped=NULL,version=version+1 WHERE id=? AND version=? AND kind='Countdown' AND (deadline IS NOT NULL OR stage='Done')", [id, version]);
+      result = await sql(env, `UPDATE kb_cards SET stage=${fallback()},position=NULL,deadline=NULL,started=NULL,stopped=NULL,version=version+1 WHERE id=? AND version=? AND kind='Countdown' AND (deadline IS NOT NULL OR stage='Done')`, [id, version]);
     } else {
       let deadline = card.deadline ?? null;
       const now = new Date().toISOString();
+      let awaitingRestart = false;
       let started = now;
       let stopped = stage === "Done" ? now : null;
       if (request.method === "PATCH") {
         const previous = await sql(env, "SELECT kind,deadline,COALESCE(started,created),stopped,stage FROM kb_cards WHERE id=? AND version=?", [id, version]);
         if (!previous.rows.length) return reply("Card changed. Reopen it to edit the latest version.", 409);
         const [oldKind, oldDeadline, oldStart, oldStop, oldStage] = previous.rows[0].map(cell => cell.value ?? null);
+        awaitingRestart = oldKind === "Countdown" && !oldDeadline;
         if (oldKind === kind && (kind === "Stopwatch" || deadline === oldDeadline)) {
           started = oldStart;
           if (oldStage === "Done" && stage === "Done") stopped = oldStop || oldDeadline || now;
@@ -147,13 +177,13 @@ export default {
       }
       if (!kinds.includes(kind) || (deadline !== null && (typeof deadline !== "string" || !Number.isFinite(Date.parse(deadline)) || new Date(deadline).toISOString() !== deadline))) return reply("Invalid type or date.", 400);
       if (["Event","Reminder"].includes(kind) && !deadline) return reply("Choose a date and time.", 400);
-      if (kind === "Countdown" && stage !== "Done" && !(request.method === "PATCH" && stage === "To-Do" && !deadline) && (!deadline || Date.parse(deadline) <= Date.now())) return reply("Choose a future countdown deadline.", 400);
-      if (typeof title !== "string" || !title.trim() || title.length > 160 || typeof notes !== "string" || notes.length > 5000 || !stages.includes(stage)) return reply("Check the title, notes and column.", 400);
+      if (kind === "Countdown" && stage !== "Done" && !(awaitingRestart && !deadline) && (!deadline || Date.parse(deadline) <= Date.now())) return reply("Choose a future countdown deadline.", 400);
+      if (typeof title !== "string" || !title.trim() || title.length > 160 || typeof notes !== "string" || notes.length > 5000 || typeof stage !== "string") return reply("Check the title, notes and column.", 400);
       if (request.method === "POST") {
-        await sql(env, "INSERT INTO kb_cards(id,title,notes,stage,kind,deadline,created,started,stopped) VALUES(?,?,?,?,?,?,?,?,?)", [crypto.randomUUID(), title.trim(), notes, stage, kind, deadline, now, started, stopped]);
-        return reply(null, 201);
+        result = await sql(env, "INSERT INTO kb_cards(id,title,notes,stage,kind,deadline,created,started,stopped) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM kb_lanes WHERE name=?4 COLLATE BINARY)", [crypto.randomUUID(), title.trim(), notes, stage, kind, deadline, now, started, stopped]);
+        return result.affected_row_count ? reply(null, 201) : reply("That column was removed. Refresh the board.", 409);
       }
-      result = await sql(env, "UPDATE kb_cards SET position=CASE WHEN stage=? THEN position END,title=?,notes=?,stage=?,kind=?,deadline=?,started=?,stopped=?,version=version+1 WHERE id=? AND version=?", [stage, title.trim(), notes, stage, kind, deadline, started, stopped, id, version]);
+      result = await sql(env, "UPDATE kb_cards SET position=CASE WHEN stage=? THEN position END,title=?,notes=?,stage=?,kind=?,deadline=?,started=?,stopped=?,version=version+1 WHERE id=? AND version=? AND EXISTS (SELECT 1 FROM kb_lanes WHERE name=?4 COLLATE BINARY)", [stage, title.trim(), notes, stage, kind, deadline, started, stopped, id, version]);
     }
     return result.affected_row_count ? reply(null, 204) : reply("Card changed in another tab. Reopen it to edit the latest version.", 409);
   } catch { return reply("Turso is unavailable. Reload to check the latest board.", 503); }

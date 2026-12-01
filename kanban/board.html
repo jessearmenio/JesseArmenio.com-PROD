@@ -22,7 +22,7 @@ button:disabled {opacity:.5;cursor:wait}
 .views button {background:transparent;border:none;color:var(--soft);font-size:13px;font-weight:650}
 .views [aria-pressed=true] {background:#2e3b4d;color:#fff}
 #search {width:min(220px,100%);margin:0}
-.board {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-items:stretch}
+.board {display:grid;grid-template-columns:repeat(var(--lane-count,5),minmax(200px,1fr));overflow-x:auto;gap:12px;align-items:stretch}
 .lane {border:1px solid var(--line);border-radius:15px;background:linear-gradient(170deg,color-mix(in srgb,var(--tone) 8%,var(--panel)),var(--panel) 180px);padding:12px;min-height:40vh}
 .lane-head {margin:2px 0 16px}
 .lane h2 {font-size:14px;letter-spacing:-.025em}
@@ -111,7 +111,7 @@ footer {margin-top:20px;flex-wrap:wrap} footer div {margin-left:auto;flex-wrap:w
 @keyframes card-in {from {opacity:0;transform:translateY(14px) scale(.95)}to {opacity:1;transform:none}}
 @keyframes card-saved {0%,35% {border-color:var(--mint);box-shadow:0 0 0 4px #9cebd022}100% {border-color:#334052;box-shadow:0 4px 12px #05090f30}}
 @keyframes done-pop {45% {transform:scale(1.12);background:#386652}100% {transform:none}}
-@media(min-width:741px) and (max-width:1240px) {.board:not(.completed) {grid-template-columns:repeat(5,minmax(215px,1fr));overflow-x:auto;padding-bottom:12px}}
+@media(min-width:741px) and (max-width:1240px) {.board:not(.completed) {grid-template-columns:repeat(var(--lane-count,5),minmax(215px,1fr));overflow-x:auto;padding-bottom:12px}}
 @media(max-width:740px) {.board {grid-template-columns:1fr}.lane {min-height:0}.toolbar {gap:8px}#search {width:min(42vw,190px)}}
 @media(max-width:540px) {
   dialog {padding:18px;max-height:calc(100dvh - 24px)}
@@ -124,10 +124,20 @@ footer {margin-top:20px;flex-wrap:wrap} footer div {margin-left:auto;flex-wrap:w
   dialog footer div {gap:8px}
   .plus {min-width:36px;min-height:36px}
 }
+.lane.goals {border-top:3px solid var(--tone)}
+.lane h2 {overflow-wrap:anywhere}
+.column-list {display:grid;gap:6px;margin:14px 0}
+.column-list div,.column-entry {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.column-list span {overflow-wrap:anywhere;min-width:0}
+.column-entry input {min-width:0;flex:1}
+@media(max-width:740px){.toolbar {flex-wrap:wrap}.toolbar #search {flex:1;min-width:110px}}
 </style></head><body><main><nav><a href="/">Jesse Armenio</a><span>Private workspace</span></nav><header><div><h1>Personal board</h1><p id="summary"></p></div><button class="primary" id="add" disabled>+ Add card</button></header>
-<div class="toolbar"><div class="views"><button id="active" aria-pressed="true">Active</button><button id="done" aria-pressed="false">Done</button></div><input id="search" type="search" placeholder="Find a card…" aria-label="Find cards by title or notes"></div><p role="status" id="status">Loading board…</p><div class="board" id="board"></div></main>
+<div class="toolbar"><div class="views"><button id="active" aria-pressed="true">Active</button><button id="done" aria-pressed="false">Done</button></div><button id="manage" disabled>Columns</button><input id="search" type="search" placeholder="Find a card…" aria-label="Find cards by title or notes"></div><p role="status" id="status">Loading board…</p><div class="board" id="board"></div></main>
 <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div><div id="celebration" aria-hidden="true"></div>
 <div id="card-menu" class="card-menu" role="menu" aria-label="Card actions" hidden><p id="menu-title" aria-hidden="true"></p><button id="menu-complete" type="button" role="menuitem" tabindex="-1">✓ Mark complete</button><button id="menu-edit" type="button" role="menuitem" tabindex="-1">Edit card</button></div>
+<dialog id="columns" aria-labelledby="columns-title"><h2 id="columns-title" tabindex="-1" autofocus>Manage columns</h2>
+<div class="column-list" id="column-list"></div><form id="column-form"><label for="column-name">New column</label><div class="column-entry"><input id="column-name" maxlength="60" required><button class="primary">Add</button></div></form>
+<p id="column-error" role="alert"></p><button id="columns-close">Close</button></dialog>
 <dialog id="editor" aria-labelledby="heading"><form id="form"><h2 id="heading" tabindex="-1" autofocus>New card</h2><label>Title<input id="title" maxlength="160" required></label><label>Notes<textarea id="notes" maxlength="5000"></textarea></label><label>Type<select id="kind"><option>Task</option><option>To-do</option><option>Reminder</option><option>Event</option><option>Countdown</option><option>Stopwatch</option></select></label><label id="timing"><span id="dateLabel"></span><input id="deadline" type="datetime-local"></label><fieldset id="goal" hidden><legend>Stopwatch goal (optional)</legend><div class="goal-inputs">
 <label>Hours<input id="hours" type="number" min="0" step="1"></label>
 <label>Minutes<input id="minutes" type="number" min="0" max="59" step="1"></label>
@@ -135,9 +145,42 @@ footer {margin-top:20px;flex-wrap:wrap} footer div {margin-left:auto;flex-wrap:w
 <script>
 const byId=id=>document.getElementById(id);
 const board=byId('board'), editor=byId('editor'), statusLine=byId('status');
-const lanes=[['Backlog/Ideas','#bcc7d7'],['To-Do','#87bafa'],['In-Progress','#eac27b'],['Highest Priority','#ff988d'],['Home stretch','#84d6af']];
+let lanes=[];
+const goals='Self-Improvement Goals';
+const colors={'Backlog/Ideas':'#bcc7d7','To-Do':'#87bafa','In-Progress':'#eac27b','Highest Priority':'#ff988d'};
 const doneLane=['Done','#3d8064'];
-for(const [name] of [...lanes,doneLane])byId('stage').add(new Option(name,name));
+function destination(names){return names.includes('To-Do')?'To-Do':names[0]}
+function showColumns(){
+  const list=byId('column-list');
+  list.replaceChildren();
+  for(const [name] of lanes){
+    const row=document.createElement('div'),remove=element('button','','Remove');
+    remove.disabled=lanes.length===1;
+    remove.setAttribute('aria-label','Remove '+name);
+    remove.onclick=()=>{
+      const remaining=lanes.map(([other])=>other).filter(other=>other!==name);
+      if(confirm('Remove “'+name+'”? Its cards will move to “'+destination(remaining)+'”.'))changeColumn('DELETE',name);
+    };
+    row.append(element('span','',name),remove);
+    list.append(row);
+  }
+}
+async function changeColumn(method,name){
+  const dialog=byId('columns');
+  if(busy)return;
+  busy=true;dialog.inert=true;byId('column-error').textContent='';
+  try{
+    const res=await fetch('/kb/columns',{method,headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});
+    if(!res.ok)throw Error(await res.text());
+    byId('column-name').value='';
+    await load();
+    notify(method==='POST'?'Column added.':'Column removed.');
+  }catch(error){byId('column-error').textContent=error.message}
+  finally{busy=false;dialog.inert=false}
+}
+byId('manage').onclick=()=>{showColumns();byId('column-error').textContent='';byId('columns').showModal()};
+byId('columns-close').onclick=()=>byId('columns').close();
+byId('column-form').onsubmit=e=>{e.preventDefault();changeColumn('POST',byId('column-name').value)};
 let completed=false;
 function timing(){
   const kind=byId('kind').value;
@@ -145,7 +188,7 @@ function timing(){
   byId('goal').hidden=kind!=='Stopwatch';
   byId('goal').disabled=kind!=='Stopwatch';
   byId('dateLabel').textContent=({Event:'Event time',Reminder:'Remind me at',Countdown:'Countdown ends'})[kind]||'';
-  byId('deadline').required=!byId('timing').hidden && !(kind==='Countdown' && selected?.kind==='Countdown' && !selected.deadline && byId('stage').value==='To-Do');
+  byId('deadline').required=!byId('timing').hidden && !(kind==='Countdown' && selected?.kind==='Countdown' && !selected.deadline);
   byId('stop').hidden=!(selected?.kind==='Stopwatch' && selected.stage!=='Done' && kind==='Stopwatch');
   byId('finish').hidden=!selected || selected.stage==='Done' || !byId('stop').hidden;
   byId('fail').hidden=!(selected?.kind==='Countdown' && kind==='Countdown' && (selected.deadline || selected.stage==='Done'));
@@ -465,6 +508,7 @@ function render({previous,positions}={}){
   for(const [stage,color] of (completed?[doneLane]:lanes)){
     const lane=element('section','lane',''),head=element('div','lane-head','');
     lane.style.setProperty('--tone',color);
+    lane.classList.toggle('goals',stage.toLowerCase()===goals.toLowerCase());
     const group=visible.filter(card=>card.stage===stage);
     const title=element('h2','',stage), add=element('button','plus','');
     add.setAttribute('aria-label','Add card to '+stage);add.onclick=()=>edit(null,stage);
@@ -509,17 +553,26 @@ function render({previous,positions}={}){
 }
 async function load({announce=false}={}){
   const id=++loadId;
-  const res=await fetch('/kb/cards');
+  const [res,columns]=await Promise.all([fetch('/kb/cards'),fetch('/kb/columns')]);
+  if(!columns.ok)throw Error(await columns.text());
+  const names=await columns.json();
   if(!res.ok)throw Error(await res.text());
   const next=await res.json();
   if(id!==loadId)return;
-  if(!board.childElementCount || JSON.stringify(next)!==JSON.stringify(cards)){
+  const lanesChanged=JSON.stringify(names)!==JSON.stringify(lanes.map(([name])=>name));
+  if(lanesChanged){
+    lanes=names.map(name=>[name,name.toLowerCase()===goals.toLowerCase()?'#a5e9bf':Object.hasOwn(colors,name)?colors[name]:'#b5a6ed']);
+    board.style.setProperty('--lane-count',lanes.length);
+    byId('stage').replaceChildren(...[...names,'Done'].map(name=>new Option(name,name)));
+    if(byId('columns').open)showColumns();
+  }
+  if(lanesChanged || !board.childElementCount || JSON.stringify(next)!==JSON.stringify(cards)){
     const previous=new Map(cards.map(card=>[card.id,card])), positions=cardPositions();
     const finished=next.filter(card=>card.stage==='Done' && previous.has(card.id) && previous.get(card.id).stage!=='Done');
     cards=next;render({previous,positions});
     if(announce && finished.length){notify(finished.length===1?'✓ Card complete. Nicely done!':`✓ ${finished.length} cards finished. Nicely done!`);celebrate()}
   }
-  byId('add').disabled=false;statusLine.textContent='';
+  byId('manage').disabled=false;byId('add').disabled=false;statusLine.textContent='';
 }
 async function change(method,card){
   if(busy)return;
@@ -557,7 +610,7 @@ byId('search').oninput=render;
 setInterval(()=>{if(!document.hidden)timers.forEach(tick=>tick())},1000);
 byId('active').onclick=()=>{completed=false;render()};
 byId('done').onclick=()=>{completed=true;render()};
-byId('add').onclick=()=>edit(null,'To-Do');
+byId('add').onclick=()=>edit(null,destination(lanes.map(([name])=>name)));
 byId('stop').onclick=()=>{byId('stage').value='Done';byId('form').requestSubmit()};
 byId('finish').onclick=()=>{byId('stage').value='Done';byId('form').requestSubmit()};
 byId('fail').onclick=()=>change('PATCH',{id:selected.id,version:selected.version,action:'fail'});
@@ -567,7 +620,7 @@ byId('form').onsubmit=e=>{e.preventDefault();change(selected?'PATCH':'POST',{...
 byId('remove').onclick=()=>{if(selected&&confirm('Delete this card?'))change('DELETE',selected)};
 let refreshing=false;
 async function refresh(){
-  if(busy||editor.open||dragged||holdGesture||!cardMenu.hidden||document.hidden||refreshing)return;
+  if(busy||editor.open||byId('columns').open||dragged||holdGesture||!cardMenu.hidden||document.hidden||refreshing)return;
   refreshing=true;
   try{await load({announce:true})}catch(err){statusLine.textContent=err.message}finally{refreshing=false}
 }
