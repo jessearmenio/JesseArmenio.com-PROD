@@ -405,6 +405,9 @@ function duration(from,to){
   return [...units.filter(([n])=>n),[seconds,'s']].map(([n,label])=>n+label).join(' ');
 }
 const timers=[];
+const startFormat=new Intl.DateTimeFormat(undefined,{
+  year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'
+});
 function timerTile(card){
   const box=element('span','timer',''),top=element('span','timer-top','');
   const label=element('span','',''), percent=element('span','','');
@@ -517,6 +520,11 @@ function render({previous,positions}={}){
       const tile=element('button','card','');tile.draggable=true;
       tile.append(element('span','meta',card.kind));tile.append(element('strong','',card.title));if(card.notes)tile.append(element('small','',card.notes));
       if(card.kind==='Stopwatch' || (card.kind==='Countdown' && card.deadline))tile.append(timerTile(card));
+      if(card.kind==='Stopwatch' || card.kind==='Countdown'){
+        const stamp=element('time','when','Started · '+startFormat.format(new Date(card.started)));
+        stamp.dateTime=card.started;
+        tile.append(stamp);
+      }
       if(card.deadline){
         const date=new Date(card.deadline), remaining=date-Date.now();
         const due=card.kind==='Reminder' && remaining<=0 && stage!=='Done';

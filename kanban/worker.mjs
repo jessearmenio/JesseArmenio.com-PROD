@@ -150,7 +150,7 @@ export default {
       if (typeof stage !== "string" || (card.anchor !== null && typeof card.anchor !== "string") || typeof card.after !== "boolean") return reply("Invalid card position.", 400);
       result = await sql(env, moveCard, [stage, id, version, card.anchor, card.after ? 1 : -1]);
     } else if (request.method === "PATCH" && card.action === "fail") {
-      result = await sql(env, `UPDATE kb_cards SET stage=${fallback()},position=NULL,deadline=NULL,started=NULL,stopped=NULL,version=version+1 WHERE id=? AND version=? AND kind='Countdown' AND (deadline IS NOT NULL OR stage='Done')`, [id, version]);
+      result = await sql(env, `UPDATE kb_cards SET stage=${fallback()},position=NULL,deadline=NULL,stopped=NULL,version=version+1 WHERE id=? AND version=? AND kind='Countdown' AND (deadline IS NOT NULL OR stage='Done')`, [id, version]);
     } else {
       let deadline = card.deadline ?? null;
       const now = new Date().toISOString();
@@ -162,7 +162,8 @@ export default {
         if (!previous.rows.length) return reply("Card changed. Reopen it to edit the latest version.", 409);
         const [oldKind, oldDeadline, oldStart, oldStop, oldStage] = previous.rows[0].map(cell => cell.value ?? null);
         awaitingRestart = oldKind === "Countdown" && !oldDeadline;
-        if (oldKind === kind && (kind === "Stopwatch" || deadline === oldDeadline)) {
+        const restartingCountdown = kind === "Countdown" && deadline && (awaitingRestart || (oldStage === "Done" && stage !== "Done"));
+        if (oldKind === kind && !restartingCountdown && (kind === "Stopwatch" || kind === "Countdown" || deadline === oldDeadline)) {
           started = oldStart;
           if (oldStage === "Done" && stage === "Done") stopped = oldStop || oldDeadline || now;
           if (kind === "Stopwatch" && oldStage === "Done" && stage !== "Done") started = now;
