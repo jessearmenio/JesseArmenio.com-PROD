@@ -119,7 +119,7 @@ export default {
         const result = await sql(env, "SELECT name FROM kb_lanes WHERE name!='Done' ORDER BY name=? COLLATE NOCASE,rowid", [goals]);
         return Response.json(result.rows.map(row => row[0].value), {headers: {"Cache-Control": "private, no-store"}});
       }
-      const result = await sql(env, "SELECT id,title,notes,stage,kind,deadline,COALESCE(started,created) AS started,stopped,version,resets FROM kb_cards ORDER BY " + cardOrder);
+      const result = await sql(env, "SELECT id,title,notes,stage,kind,deadline,created,COALESCE(started,created) AS started,stopped,version,resets FROM kb_cards ORDER BY " + cardOrder);
       const cards = result.rows.map(row => Object.fromEntries(row.map((cell, i) =>
         [result.cols[i].name, cell.type === "null" ? null : cell.type === "integer" ? Number(cell.value) : cell.value])));
       for (const item of cards) item.resets = JSON.parse(item.resets || "[]");
@@ -150,7 +150,8 @@ export default {
     } else if (request.method === "PATCH" && card.action === "reset") {
       const resetAt = new Date().toISOString();
       result = await sql(env, `UPDATE kb_cards SET
-        resets=json_insert(coalesce(resets,'[]'),'$[#]',?1),
+        resets=json_insert(coalesce(resets,'[]'),'$[#]',json_object(
+          'at',?1,'start',coalesce(started,created),'end',min(?1,coalesce(stopped,?1),coalesce(deadline,?1)))),
         deadline=CASE WHEN deadline IS NOT NULL THEN strftime('%Y-%m-%dT%H:%M:%fZ',?1,
           printf('+%d seconds',round((julianday(deadline)-julianday(coalesce(started,created)))*86400))) END,
         started=?1, stopped=NULL, position=CASE WHEN stage!='Done' THEN position END,

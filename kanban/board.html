@@ -40,6 +40,7 @@ button:disabled {opacity:.5;cursor:wait}
 .empty {border:1px dashed var(--line);border-radius:9px;text-align:center;padding:18px 4px}
 .timer {display:block;border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
 .timer-top {display:flex;font-size:11px}
+.watch-record {display:block;margin-top:6px;font-size:12px;color:var(--mint);font-variant-numeric:tabular-nums}
 .digits {display:block;font:650 clamp(15px,1.23vw,22px)/1.5 ui-monospace,monospace;font-variant-numeric:tabular-nums;color:#eef7ff;letter-spacing:-.055em}
 progress {display:block;width:100%;height:5px;border:none;border-radius:10px;overflow:hidden;margin:7px 0 0;background:#354254;color:var(--tone)}
 progress::-webkit-progress-bar {background:#354254}
@@ -219,7 +220,8 @@ function edit(card,stage){
   const resets=card?.resets || [];
   byId('reset-history').open=false;
   byId('reset-count').textContent='Reset history ('+resets.length+')';
-  byId('reset-list').replaceChildren(...resets.slice().reverse().map(stamp=>{
+  byId('reset-list').replaceChildren(...resets.slice().reverse().map(reset=>{
+    const stamp=reset.at || reset;
     const row=document.createElement('li'),time=document.createElement('time');
     time.dateTime=stamp;
     time.textContent=new Date(stamp).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'long'});
@@ -417,6 +419,20 @@ function duration(from,to){
   }
   return [...units.filter(([n])=>n),[seconds,'s']].map(([n,label])=>n+label).join(' ');
 }
+function longestResetRun(card){
+  let best=null, previous=card.created;
+  for(const reset of card.resets || []){
+    // Older entries recorded only the reset time, so their elapsed time is approximate.
+    const legacy=typeof reset==='string';
+    const start=Date.parse(legacy?previous:reset.start);
+    const end=Date.parse(legacy?reset:reset.end);
+    previous=legacy?reset:reset.at;
+    const elapsed=end-start;
+    if(elapsed>=0 && (!best || elapsed>best.elapsed || (elapsed===best.elapsed && !legacy)))
+      best={elapsed,text:(legacy?'≈ ':'')+duration(start,end)};
+  }
+  return best;
+}
 const timers=[];
 const startFormat=new Intl.DateTimeFormat(undefined,{
   year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'
@@ -430,12 +446,19 @@ function timerTile(card){
   const start=Date.parse(card.started),end=Date.parse(card.deadline);
   const countdown=card.kind==='Countdown';
   if(Number.isFinite(end))box.append(bar);
+  const record=countdown?null:element('span','watch-record','');
+  const best=record && longestResetRun(card);
+  if(record)box.append(record);
   const tick=()=>{
     const clock=card.stage==='Done' ? Date.parse(card.stopped || card.deadline || card.started) : Date.now();
     const now=Number.isFinite(end)?Math.min(clock,end):clock;
     const reached=now>=end;
     label.textContent=countdown?(reached?'Countdown complete':'Time remaining'):(reached?'Goal reached':card.stage==='Done'?'Stopped':'Elapsed');
     digits.textContent=countdown?duration(now,end):duration(start,now);
+    if(record){
+      const value=best && best.elapsed>now-start?best.text:digits.textContent;
+      record.textContent='Personal best · '+value;
+    }
     if(Number.isFinite(end)){
       bar.value=reached?100:Math.max(0,Math.min(99.99,100*(now-start)/Math.max(1,end-start)));
       percent.textContent=Math.floor(bar.value)+'%';
