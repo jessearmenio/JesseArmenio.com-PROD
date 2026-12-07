@@ -142,7 +142,7 @@ footer {margin-top:20px;flex-wrap:wrap} footer div {margin-left:auto;flex-wrap:w
 <dialog id="editor" aria-labelledby="heading"><form id="form"><h2 id="heading" tabindex="-1" autofocus>New card</h2><label>Title<input id="title" maxlength="160" required></label><label>Notes<textarea id="notes" maxlength="5000"></textarea></label><label>Type<select id="kind"><option>Task</option><option>To-do</option><option>Reminder</option><option>Event</option><option>Countdown</option><option>Stopwatch</option></select></label><label id="timing"><span id="dateLabel"></span><input id="deadline" type="datetime-local"></label><fieldset id="goal" hidden><legend>Stopwatch goal (optional)</legend><div class="goal-inputs">
 <label>Hours<input id="hours" type="number" min="0" step="1"></label>
 <label>Minutes<input id="minutes" type="number" min="0" max="59" step="1"></label>
-<label>Seconds<input id="seconds" type="number" min="0" max="59" step="1"></label></div></fieldset><label>Column<select id="stage"></select></label><div class="card-actions"><button id="finish" type="button" hidden>✓ Mark complete</button><button id="stop" type="button" hidden>✓ Stop and finish</button><button id="fail" type="button" hidden>Mark countdown failed</button></div><p id="error" class="message" role="alert"></p><footer><button type="button" id="remove">Delete</button><div><button type="button" id="cancel">Cancel</button><button class="primary" id="save">Save card</button></div></footer></form></dialog>
+<label>Seconds<input id="seconds" type="number" min="0" max="59" step="1"></label></div></fieldset><label>Column<select id="stage"></select></label><div class="card-actions"><button id="finish" type="button" hidden>✓ Mark complete</button><button id="reset-watch" type="button" hidden>Reset stopwatch</button><button id="stop" type="button" hidden>✓ Stop and finish</button><button id="fail" type="button" hidden>Mark countdown failed</button></div><details id="reset-history" hidden><summary id="reset-count"></summary><ol id="reset-list"></ol></details><p id="error" class="message" role="alert"></p><footer><button type="button" id="remove">Delete</button><div><button type="button" id="cancel">Cancel</button><button class="primary" id="save">Save card</button></div></footer></form></dialog>
 <script>
 const byId=id=>document.getElementById(id);
 const board=byId('board'), editor=byId('editor'), statusLine=byId('status');
@@ -191,6 +191,8 @@ function timing(){
   byId('dateLabel').textContent=({Event:'Event time',Reminder:'Remind me at',Countdown:'Countdown ends'})[kind]||'';
   byId('deadline').required=!byId('timing').hidden && !(kind==='Countdown' && selected?.kind==='Countdown' && !selected.deadline);
   byId('stop').hidden=!(selected?.kind==='Stopwatch' && selected.stage!=='Done' && kind==='Stopwatch');
+  byId('reset-watch').hidden=selected?.kind!=='Stopwatch' || kind!=='Stopwatch';
+  byId('reset-history').hidden=byId('reset-watch').hidden || !selected?.resets?.length;
   byId('finish').hidden=!selected || selected.stage==='Done' || !byId('stop').hidden;
   byId('fail').hidden=!(selected?.kind==='Countdown' && kind==='Countdown' && (selected.deadline || selected.stage==='Done'));
 }
@@ -214,6 +216,16 @@ function edit(card,stage){
   byId('hours').value=Math.floor(seconds/3600)||'';
   byId('minutes').value=Math.floor(seconds/60)%60||'';
   byId('seconds').value=seconds%60||'';
+  const resets=card?.resets || [];
+  byId('reset-history').open=false;
+  byId('reset-count').textContent='Reset history ('+resets.length+')';
+  byId('reset-list').replaceChildren(...resets.slice().reverse().map(stamp=>{
+    const row=document.createElement('li'),time=document.createElement('time');
+    time.dateTime=stamp;
+    time.textContent=new Date(stamp).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'long'});
+    row.append(time);
+    return row;
+  }));
   timing();
   byId('remove').hidden=!card;
   byId('error').textContent='';
@@ -600,7 +612,7 @@ async function change(method,card){
     }
     saved=true;if(editor.open)editor.close();await load();
     if(finished){notify('✓ Nicely done. One more finished!');celebrate()}
-    else notify(method==='POST'?'✦ Card added. Let’s make it happen!':method==='DELETE'?'Card deleted.':card.action==='fail'?'Ready for a fresh start.':card.action==='move'?'↔ Card moved.':'✓ Changes saved. Looking good!');
+    else notify(method==='POST'?'✦ Card added. Let’s make it happen!':method==='DELETE'?'Card deleted.':card.action==='reset'?'Stopwatch reset. New run started.':card.action==='fail'?'Ready for a fresh start.':card.action==='move'?'↔ Card moved.':'✓ Changes saved. Looking good!');
     return true;
   }catch(err){
     const target=editor.open?byId('error'):statusLine;
@@ -620,6 +632,11 @@ setInterval(()=>{if(!document.hidden)timers.forEach(tick=>tick())},1000);
 byId('active').onclick=()=>{completed=false;render()};
 byId('done').onclick=()=>{completed=true;render()};
 byId('add').onclick=()=>edit(null,destination(lanes.map(([name])=>name)));
+byId('reset-watch').onclick=()=>{
+  const prompt=selected.stage==='Done'?'Restart this completed stopwatch in '+destination(lanes.map(([name])=>name))+'?':'Restart this stopwatch from zero?';
+  if(confirm(prompt+' The reset time will be recorded. Unsaved edits will be discarded.'))
+    change('PATCH',{id:selected.id,version:selected.version,action:'reset'});
+};
 byId('stop').onclick=()=>{byId('stage').value='Done';byId('form').requestSubmit()};
 byId('finish').onclick=()=>{byId('stage').value='Done';byId('form').requestSubmit()};
 byId('fail').onclick=()=>change('PATCH',{id:selected.id,version:selected.version,action:'fail'});

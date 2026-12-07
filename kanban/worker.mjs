@@ -54,7 +54,7 @@ async function query(env, statements) {
 async function initialize(env) {
   const columns = async () => (await query(env, [[schema], ["PRAGMA table_info(kb_cards)"]])).rows.map(row => row[1].value);
   const existing = await columns();
-  for (const name of ["started", "stopped", "position"]) {
+  for (const name of ["started", "stopped", "position", "resets"]) {
     if (existing.includes(name)) continue;
     try {
       await query(env, [[`ALTER TABLE kb_cards ADD COLUMN ${name} ${name === "position" ? "INTEGER" : "TEXT"}`]]);
@@ -119,9 +119,10 @@ export default {
         const result = await sql(env, "SELECT name FROM kb_lanes WHERE name!='Done' ORDER BY name=? COLLATE NOCASE,rowid", [goals]);
         return Response.json(result.rows.map(row => row[0].value), {headers: {"Cache-Control": "private, no-store"}});
       }
-      const result = await sql(env, "SELECT id,title,notes,stage,kind,deadline,COALESCE(started,created) AS started,stopped,version FROM kb_cards ORDER BY " + cardOrder);
+      const result = await sql(env, "SELECT id,title,notes,stage,kind,deadline,COALESCE(started,created) AS started,stopped,version,resets FROM kb_cards ORDER BY " + cardOrder);
       const cards = result.rows.map(row => Object.fromEntries(row.map((cell, i) =>
         [result.cols[i].name, cell.type === "null" ? null : cell.type === "integer" ? Number(cell.value) : cell.value])));
+      for (const item of cards) item.resets = JSON.parse(item.resets || "[]");
       return reply(JSON.stringify(cards), 200, {"Content-Type": "application/json"});
     }
     if (!["POST","PATCH","DELETE"].includes(request.method)) return reply("Unsupported method", 405);
@@ -146,6 +147,15 @@ export default {
     let result;
     if (request.method === "DELETE") {
       result = await sql(env, "DELETE FROM kb_cards WHERE id=? AND version=?", [id, version]);
+    } else if (request.method === "PATCH" && card.action === "reset") {
+      const resetAt = new Date().toISOString();
+      result = await sql(env, `UPDATE kb_cards SET
+        resets=json_insert(coalesce(resets,'[]'),'$[#]',?1),
+        deadline=CASE WHEN deadline IS NOT NULL THEN strftime('%Y-%m-%dT%H:%M:%fZ',?1,
+          printf('+%d seconds',round((julianday(deadline)-julianday(coalesce(started,created)))*86400))) END,
+        started=?1, stopped=NULL, position=CASE WHEN stage!='Done' THEN position END,
+        stage=CASE WHEN stage='Done' THEN ${fallback()} ELSE stage END, version=version+1
+        WHERE id=?2 AND version=?3 AND kind='Stopwatch'`, [resetAt,id,version]);
     } else if (request.method === "PATCH" && card.action === "move") {
       if (typeof stage !== "string" || (card.anchor !== null && typeof card.anchor !== "string") || typeof card.after !== "boolean") return reply("Invalid card position.", 400);
       result = await sql(env, moveCard, [stage, id, version, card.anchor, card.after ? 1 : -1]);
