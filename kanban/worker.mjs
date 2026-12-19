@@ -80,6 +80,65 @@ async function sql(env, statement, values = []) {
   return query(env, [[expire], [statement, values]]);
 }
 
+function resetTimestamp(card, now) {
+  if (card.resetAt === undefined) return now.toISOString();
+  const date = new Date(card.resetAt);
+  if (typeof card.resetAt !== "string" || !Number.isFinite(date.getTime()) ||
+      date.toISOString() !== card.resetAt || date > now || typeof card.timeZone !== "string") return null;
+  try {
+    const day = new Intl.DateTimeFormat("en-US", {timeZone: card.timeZone});
+    return day.format(date) === day.format(now) ? card.resetAt : null;
+  } catch { return null; }
+}
+
+async function changeReset(env, card) {
+  const adding = card.action === "reset";
+  const at = adding ? resetTimestamp(card, new Date()) : card.resetAt;
+  if (!at || typeof at !== "string") return reply("Choose a time earlier today in your local time zone.", 400);
+  const existing = await sql(env, "SELECT created,coalesce(started,created),deadline,stopped,stage,resets FROM kb_cards WHERE id=? AND version=? AND kind='Stopwatch'", [card.id,card.version]);
+  if (!existing.rows.length) return reply("Stopwatch changed. Reopen it to try again.", 409);
+  const [created,started,deadline,stopped,stage,stored] = existing.rows[0].map(cell => cell.value ?? null);
+  const history = JSON.parse(stored || "[]");
+  const stamp = entry => entry.at || entry;
+  const index = history.findIndex(entry => stamp(entry) >= at);
+  const entry = history[index];
+  const previousStart = index > 0 ? stamp(history[index-1]) : created;
+  let nextStart = started, nextStop = stopped, reopen = false;
+  if (adding) {
+    if (entry && stamp(entry) === at) return reply("A reset already exists at that time.", 400);
+    const start = entry ? entry.start || previousStart : started;
+    if (at < start) return reply("Choose a time within a recorded stopwatch run.", 400);
+    const end = entry ? entry.end || stamp(entry) : stopped || deadline || at;
+    const reset = {at,start,end:end < at ? end : at};
+    if (entry) {
+      const approximate = typeof entry === "string" || !!entry.approximate;
+      history.splice(index,1,{...reset,approximate},{at:stamp(entry),start:at,end:end < at ? at : end,approximate});
+    } else {
+      history.push(reset);
+      nextStart = at;
+      nextStop = null;
+      reopen = stage === "Done";
+    }
+  } else {
+    if (!entry || stamp(entry) !== at) return reply("That reset no longer exists.", 409);
+    const start = entry.start || previousStart;
+    const following = history[index+1];
+    if (following && (!following.start || following.start === at)) {
+      history[index+1] = {at:stamp(following),start,end:following.end || stamp(following),
+        approximate:typeof entry === "string" || typeof following === "string" || !!entry.approximate || !!following.approximate};
+    } else if (!following && started === at) {
+      nextStart = start;
+    }
+    history.splice(index,1);
+  }
+  const nextDeadline = deadline && new Date(Date.parse(nextStart)+Date.parse(deadline)-Date.parse(started)).toISOString();
+  const result = await sql(env, `UPDATE kb_cards SET resets=?,started=?,deadline=?,stopped=?,
+    position=CASE WHEN ?5=0 THEN position END, stage=CASE WHEN ?5=1 THEN ${fallback()} ELSE stage END,
+    version=version+1 WHERE id=?6 AND version=?7 AND kind='Stopwatch'`,
+    [JSON.stringify(history),nextStart,nextDeadline,nextStop,Number(reopen),card.id,card.version]);
+  return result.affected_row_count ? reply(null,204) : reply("Stopwatch changed. Reopen it to try again.",409);
+}
+
 function reply(body, status = 200, headers = {}) {
   return new Response(body, {status, headers: {
     "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow",
@@ -147,16 +206,8 @@ export default {
     let result;
     if (request.method === "DELETE") {
       result = await sql(env, "DELETE FROM kb_cards WHERE id=? AND version=?", [id, version]);
-    } else if (request.method === "PATCH" && card.action === "reset") {
-      const resetAt = new Date().toISOString();
-      result = await sql(env, `UPDATE kb_cards SET
-        resets=json_insert(coalesce(resets,'[]'),'$[#]',json_object(
-          'at',?1,'start',coalesce(started,created),'end',min(?1,coalesce(stopped,?1),coalesce(deadline,?1)))),
-        deadline=CASE WHEN deadline IS NOT NULL THEN strftime('%Y-%m-%dT%H:%M:%fZ',?1,
-          printf('+%d seconds',round((julianday(deadline)-julianday(coalesce(started,created)))*86400))) END,
-        started=?1, stopped=NULL, position=CASE WHEN stage!='Done' THEN position END,
-        stage=CASE WHEN stage='Done' THEN ${fallback()} ELSE stage END, version=version+1
-        WHERE id=?2 AND version=?3 AND kind='Stopwatch'`, [resetAt,id,version]);
+    } else if (request.method === "PATCH" && ["reset","deleteReset"].includes(card.action)) {
+      return await changeReset(env,card);
     } else if (request.method === "PATCH" && card.action === "move") {
       if (typeof stage !== "string" || (card.anchor !== null && typeof card.anchor !== "string") || typeof card.after !== "boolean") return reply("Invalid card position.", 400);
       result = await sql(env, moveCard, [stage, id, version, card.anchor, card.after ? 1 : -1]);
