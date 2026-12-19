@@ -84,17 +84,14 @@ function resetTimestamp(card, now) {
   if (card.resetAt === undefined) return now.toISOString();
   const date = new Date(card.resetAt);
   if (typeof card.resetAt !== "string" || !Number.isFinite(date.getTime()) ||
-      date.toISOString() !== card.resetAt || date > now || typeof card.timeZone !== "string") return null;
-  try {
-    const day = new Intl.DateTimeFormat("en-US", {timeZone: card.timeZone});
-    return day.format(date) === day.format(now) ? card.resetAt : null;
-  } catch { return null; }
+      date.toISOString() !== card.resetAt || date > now) return null;
+  return card.resetAt;
 }
 
 async function changeReset(env, card) {
   const adding = card.action === "reset";
   const at = adding ? resetTimestamp(card, new Date()) : card.resetAt;
-  if (!at || typeof at !== "string") return reply("Choose a time earlier today in your local time zone.", 400);
+  if (!at || typeof at !== "string") return reply("Choose a valid reset date and time in the past.", 400);
   const existing = await sql(env, "SELECT created,coalesce(started,created),deadline,stopped,stage,resets FROM kb_cards WHERE id=? AND version=? AND kind='Stopwatch'", [card.id,card.version]);
   if (!existing.rows.length) return reply("Stopwatch changed. Reopen it to try again.", 409);
   const [created,started,deadline,stopped,stage,stored] = existing.rows[0].map(cell => cell.value ?? null);
