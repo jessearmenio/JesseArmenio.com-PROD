@@ -181,7 +181,7 @@
         /* Hero */
         .section.hero {
             min-height: 100svh;
-            padding: clamp(16px, 4vh, 48px) 0 clamp(64px, 10vh, 100px);
+            padding: clamp(26px, 4vh, 48px) 0 clamp(64px, 10vh, 100px);
             overflow: hidden;
         }
 
@@ -196,25 +196,42 @@
         }
 
         .hero-shell {
-            width: var(--content-width);
+            width: min(1120px, var(--content-width));
             text-align: center;
             z-index: 2;
         }
 
-        .hero-center {
-            width: min(980px, 100%);
-            margin: 0 auto;
+        .hero-identity {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: clamp(10px, 1.65vw, 18px);
         }
 
         .logogroup {
             position: relative;
-            width: fit-content;
-            margin: 0 auto clamp(12px, 3vh, 28px);
+            display: grid;
+            place-items: center;
+            min-width: 44px;
+            padding: 0;
+            background: none;
+            border: 0;
+            font: inherit;
+        }
+
+        .logogroup:enabled {
+            cursor: pointer;
+        }
+
+        .logogroup:focus-visible {
+            outline: 2px solid var(--accent-2);
+            outline-offset: 6px;
         }
 
         #logo {
             display: block;
-            height: clamp(44px, min(8.1vw, 12vh), 100px);
+            height: clamp(47px, 7.1vw, 72px);
+            scale: 1.14;
             fill: rgba(180, 211, 255, 0.08);
             stroke: #d4e6ff;
             stroke-width: 14px;
@@ -228,10 +245,11 @@
             }
         }
 
-        #hoverHint {
+        #rocketCountdown {
             position: absolute;
-            top: 0;
-            left: calc(100% + 12px);
+            bottom: calc(100% + 8px);
+            left: 50%;
+            transform: translateX(-50%);
             white-space: nowrap;
             pointer-events: none;
             color: var(--text-soft);
@@ -591,25 +609,24 @@
             filter: blur(20px);
         }
 
-        .hero-identity {
+        .hero-byline {
             display: flex;
-            justify-content: center;
-            align-items: center;
-            gap: 14px;
+            flex-direction: column;
+            gap: 2px;
+            text-align: left;
             line-height: 1.4;
         }
 
         #name {
-            font-size: clamp(1rem, 2.05vw, 1.5rem);
-            letter-spacing: -0.025em;
+            font-size: clamp(1.1875rem, 2.85vw, 1.8125rem);
+            line-height: 1.16;
+            letter-spacing: -0.04em;
         }
 
         .hero-identity .eyebrow {
             margin: 0;
-            padding-left: 14px;
-            border-left: 1px solid rgba(170, 205, 255, 0.4);
-            font-size: clamp(0.6875rem, 1.26vw, 0.9375rem);
-            letter-spacing: 0.205em;
+            font-size: clamp(0.625rem, 1.26vw, 0.9375rem);
+            letter-spacing: 0.18em;
         }
 
         .hero-title {
@@ -630,34 +647,20 @@
         }
 
         .hero-ending {
-            display: block;
-        }
-
-        .hero-accent {
+            display: grid;
+            justify-items: center;
             color: #bed8ff;
         }
 
-        @media (prefers-reduced-motion: no-preference) {
-            .hero-ending {
-                animation: heroReveal 520ms cubic-bezier(0.21, 0.75, 0.25, 1) 150ms backwards;
-            }
-
-            .hero-accent {
-                animation: heroAccent 460ms ease-out 320ms backwards;
-            }
+        /* Both words share one row and keep their own natural center. */
+        .hero-word {
+            grid-area: 1 / 1;
+            white-space: nowrap;
         }
 
-        @keyframes heroReveal {
-            from {
-                opacity: 0;
-                transform: translateY(6px);
-            }
-        }
-
-        @keyframes heroAccent {
-            from {
-                color: var(--text);
-            }
+        .hero-word > span {
+            display: inline-block;
+            backface-visibility: hidden;
         }
 
         #jobtitle {
@@ -1696,27 +1699,17 @@
         }
 
         @media (max-width: 540px) {
-            .logogroup {
-                margin-bottom: clamp(16px, 2.8vh, 24px);
-            }
-
             #logo {
-                height: clamp(66px, 18vw, 90px);
+                height: 49px;
             }
 
             .hero-identity {
-                flex-direction: column;
-                gap: 4px;
-            }
-
-            #name {
-                font-size: 1.1875rem;
+                gap: 8px;
             }
 
             .hero-identity .eyebrow {
-                padding: 0;
-                border: 0;
-                font-size: clamp(0.625rem, 2.65vw, 0.75rem);
+                font-size: clamp(0.59375rem, 2.57vw, 0.75rem);
+                letter-spacing: 0.14em;
             }
 
             .hero-title {
@@ -1814,12 +1807,12 @@
     <main class="page-shell">
         <!-- HERO -->
         <section class="section hero" id="home">
-            <div class="hero-shell">
-                <div class="hero-center" id="heroContent">
-                    <div class="logogroup">
-                        <span id="hoverHint" aria-hidden="true"></span>
+            <div class="hero-shell" id="heroContent">
+                <div class="hero-identity">
+                    <button type="button" class="logogroup" aria-label="Launch the JA rocket" disabled>
+                        <span id="rocketCountdown" aria-hidden="true"></span>
                         <svg xmlns="http://www.w3.org/2000/svg" id="logo" viewBox="320 120 606 1020"
-                            aria-label="Jesse Armenio logo">
+                            aria-hidden="true">
                             <g>
                                 <path id="p1" d="M 636.98,144.24
                                 C 640.48,146.10 642.02,149.73 643.38,153.24
@@ -1990,29 +1983,28 @@
                                 </g>
                             </g>
                         </svg>
+                    </button>
+                    <div class="hero-byline">
+                        <strong id="name">Jesse Armenio</strong>
+                        <span class="eyebrow">Senior IT Business Analyst</span>
                     </div>
+                </div>
 
-                    <div class="hero-copy">
-                        <div class="hero-identity">
-                            <strong id="name">Jesse Armenio</strong>
-                            <span class="eyebrow">Senior IT Business Analyst</span>
-                        </div>
+                <div class="hero-copy">
+                    <h1 class="hero-title" aria-label="Let’s start something that matters.">
+                        <span class="hero-lead">Let’s start <span>something that</span></span>
+                        <span class="hero-ending" aria-hidden="true">matters.</span>
+                    </h1>
 
-                        <h1 class="hero-title">
-                            <span class="hero-lead">Let’s start <span>something</span></span>
-                            <span class="hero-ending">that <span class="hero-accent">matters.</span></span>
-                        </h1>
+                    <p id="jobtitle">
+                        <span>Systems Analysis <span class="separator" aria-hidden="true">•</span> Reporting</span>
+                        <span class="separator" aria-hidden="true">•</span>
+                        <span>Data Modeling <span class="separator" aria-hidden="true">•</span> Software Implementation</span>
+                    </p>
 
-                        <p id="jobtitle">
-                            <span>Systems Analysis <span class="separator" aria-hidden="true">•</span> Reporting</span>
-                            <span class="separator" aria-hidden="true">•</span>
-                            <span>Data Modeling <span class="separator" aria-hidden="true">•</span> Software Implementation</span>
-                        </p>
-
-                        <div class="buttoncontainer">
-                            <a href="#middlebio" class="hero-cta">Learn More</a>
-                            <a href="#contact" class="hero-cta secondary">Contact Me</a>
-                        </div>
+                    <div class="buttoncontainer">
+                        <a href="#middlebio" class="hero-cta">Learn More</a>
+                        <a href="#contact" class="hero-cta secondary">Contact Me</a>
                     </div>
                 </div>
 
@@ -2883,7 +2875,7 @@
             }, { passive: true });
 
             window.addEventListener("keydown", (event) => {
-                if (isSnapping) return;
+                if (isSnapping || (event.key === " " && event.target instanceof HTMLButtonElement)) return;
 
                 if (event.key === "ArrowDown" || event.key === "PageDown" || event.key === " ") {
                     handleDirectionalSnap(1);
@@ -2951,29 +2943,110 @@
         })();
 
         (() => {
-            const logo = document.getElementById("logo");
-            const p1 = document.getElementById("p1");
-            const rocketOverlay = document.getElementById("rocketOverlay");
-            const hint = document.getElementById("hoverHint");
-
-            if (!logo || !p1 || !rocketOverlay || !hint) return;
-
             const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-            const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
-
-            let rocketBusy = false;
+            let rocketFlight = null;
 
             function wait(ms) {
                 return new Promise(resolve => setTimeout(resolve, ms));
             }
 
-            async function runRocketSequence(e) {
-                if (e) e.preventDefault();
+            function makeWord(text) {
+                const word = document.createElement("span");
+                word.className = "hero-word";
+                for (const character of text) {
+                    const letter = document.createElement("span");
+                    letter.textContent = character;
+                    word.append(letter);
+                }
+                return word;
+            }
 
-                if (rocketBusy || reducedMotion.matches) return;
-                rocketBusy = true;
+            function shuffleLetters(outgoing, incoming) {
+                const transitionMs = 550;
+                const staggerMs = 160;
+                const flipMs = transitionMs - staggerMs;
+                const radius = Math.max(1, outgoing.offsetWidth / 2, incoming.offsetWidth / 2);
+                const face = { opacity: 1, transform: "perspective(3em) translateY(0) rotateX(0deg)" };
+                const animations = [];
 
-                hint.textContent = "T-3";
+                for (const word of [outgoing, incoming]) {
+                    const entering = word === incoming;
+                    const bounds = word.getBoundingClientRect();
+                    const center = bounds.left + bounds.width / 2;
+                    for (const letter of word.children) {
+                        // Sweep from the center in pixels, accounting for different letter widths.
+                        const { left, right } = letter.getBoundingClientRect();
+                        const distance = entering
+                            ? Math.max(center - left, right - center)
+                            : Math.max(left - center, center - right, 0);
+                        const delay = staggerMs * distance / radius;
+                        const animation = entering
+                            ? letter.animate([
+                                { opacity: 0, transform: "perspective(3em) translateY(36%) rotateX(-83deg)" },
+                                face
+                            ], {
+                                delay: delay + flipMs * 0.36, duration: flipMs * 0.64,
+                                easing: "cubic-bezier(0.18, 0.76, 0.22, 1)", fill: "backwards"
+                            })
+                            : letter.animate([
+                                face,
+                                { opacity: 0, transform: "perspective(3em) translateY(-34%) rotateX(83deg)" }
+                            ], {
+                                delay, duration: flipMs * 0.45,
+                                easing: "cubic-bezier(0.45, 0, 0.78, 0.32)", fill: "forwards"
+                            });
+                        animations.push(animation.finished);
+                    }
+                }
+                return Promise.allSettled(animations);
+            }
+
+            async function runHeadline() {
+                const ending = document.querySelector(".hero-ending");
+                if (!ending || reducedMotion.matches || !Element.prototype.animate) return;
+
+                const finalWord = ending.textContent;
+                const holdMs = 1500;
+                let current = makeWord("evolves.");
+                ending.replaceChildren(current);
+
+                function showFinalWord() {
+                    ending.textContent = finalWord;
+                }
+
+                reducedMotion.addEventListener("change", showFinalWord);
+                try {
+                    for (const text of ["innovates.", "enhances.", finalWord]) {
+                        await wait(holdMs);
+                        if (rocketFlight) await rocketFlight;
+                        if (!current.isConnected) return;
+
+                        const next = makeWord(text);
+                        ending.append(next);
+                        await shuffleLetters(current, next);
+                        current.remove();
+                        current = next;
+                    }
+                } catch (error) {
+                    showFinalWord();
+                    console.warn("Headline animation stopped", error);
+                } finally {
+                    reducedMotion.removeEventListener("change", showFinalWord);
+                }
+            }
+
+            runHeadline();
+
+            const launchButton = document.querySelector(".logogroup");
+            const logo = document.getElementById("logo");
+            const p1 = document.getElementById("p1");
+            const rocketOverlay = document.getElementById("rocketOverlay");
+            const countdown = document.getElementById("rocketCountdown");
+
+            if (!launchButton || !logo || !p1 || !rocketOverlay || !countdown || !Element.prototype.animate) return;
+
+            async function runRocketSequence() {
+                countdown.textContent = "T-3";
 
                 logo.classList.add("logo-rocket-active");
 
@@ -2988,10 +3061,10 @@
 
                 await wait(1500);
 
-                hint.textContent = "T-2";
+                countdown.textContent = "T-2";
                 await wait(1200);
 
-                hint.textContent = "T-1";
+                countdown.textContent = "T-1";
                 await wait(800);
 
                 const glow = document.getElementById("rocketGlow");
@@ -3012,7 +3085,7 @@
 
                 await wait(120);
 
-                hint.textContent = "";
+                countdown.textContent = "";
 
                 logo.classList.remove("logo-rocket-burn");
 
@@ -3106,14 +3179,19 @@
                 logo.classList.remove("logo-rocket-active");
 
                 p1.style.opacity = "1";
-                rocketBusy = false;
             }
 
-            if (isTouchDevice) {
-                logo.addEventListener("click", runRocketSequence);
-            } else {
-                logo.addEventListener("mouseenter", runRocketSequence);
+            function launchRocket() {
+                if (rocketFlight || reducedMotion.matches) return;
+                rocketFlight = runRocketSequence().finally(() => { rocketFlight = null; });
             }
+
+            launchButton.disabled = reducedMotion.matches;
+            reducedMotion.addEventListener("change", () => { launchButton.disabled = reducedMotion.matches; });
+            launchButton.addEventListener("click", launchRocket);
+            launchButton.addEventListener("pointerenter", event => {
+                if (event.pointerType === "mouse") launchRocket();
+            });
         })();
 
         (() => {
