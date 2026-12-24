@@ -179,7 +179,9 @@
         }
 
         /* Hero */
-        .hero {
+        .section.hero {
+            min-height: 100svh;
+            padding: clamp(16px, 4vh, 48px) 0 clamp(64px, 10vh, 100px);
             overflow: hidden;
         }
 
@@ -195,59 +197,28 @@
 
         .hero-shell {
             width: var(--content-width);
-            display: grid;
-            place-items: center;
-            padding: 36px 0 90px;
-            position: relative;
+            text-align: center;
             z-index: 2;
         }
 
         .hero-center {
-            width: min(1080px, 100%);
-            text-align: center;
-            display: grid;
-            gap: 1.75rem;
-            justify-items: center;
+            width: min(980px, 100%);
+            margin: 0 auto;
         }
 
         .logogroup {
             position: relative;
-            display: inline-block;
-            padding-left: 0px;
-            padding-right: 0px;
-            -webkit-animation-name: textAnimate;
-            animation-name: textAnimate;
-            stroke: #FFF;
-            stroke-width: 12px;
-            stroke-dashoffset: -2000;
-            stroke-dasharray: 2000;
-            animation-duration: 3s;
-            animation-iteration-count: infinite;
-            animation-direction: alternate;
+            width: fit-content;
+            margin: 0 auto clamp(12px, 3vh, 28px);
         }
 
         #logo {
-            align-items: center;
-            justify-content: center;
-            height: 200px;
-            margin: auto auto auto -10px;
-            z-index: 4;
-            will-change: transform;
-            opacity: 0;
-            -webkit-transform: perspective(1px) translateZ(0);
-            transform: perspective(1px) translateZ(0);
-            box-shadow: 0 0 1px rgba(0, 0, 0, 0);
-            -webkit-animation-name: textAnimate2;
-            animation-name: textAnimate2;
-            stroke: #f1f1f1d9;
-            stroke-width: 12px;
-            stroke-dashoffset: -2000;
-            stroke-dasharray: 2000;
-            animation-duration: 12s;
-            animation-iteration-count: infinite;
-            animation-direction: alternate;
-            animation-delay: 0.9s;
-            transition: ease-in .1s;
+            display: block;
+            height: clamp(44px, min(8.1vw, 12vh), 100px);
+            fill: rgba(180, 211, 255, 0.08);
+            stroke: #d4e6ff;
+            stroke-width: 14px;
+            opacity: 0.9;
             overflow: visible;
         }
 
@@ -259,38 +230,14 @@
 
         #hoverHint {
             position: absolute;
-            top: 14px;
-            right: 8px;
-            font-size: 11px;
-            letter-spacing: 0.08em;
-            font-style: italic;
-            color: rgba(255, 255, 255, 0.45);
-            pointer-events: none;
-            user-select: none;
-            transform: rotate(-6deg);
-            opacity: 0;
-            z-index: 8;
+            top: 0;
+            left: calc(100% + 12px);
             white-space: nowrap;
-            animation:
-                hintFadeIn 1.2s ease-out 1.2s forwards,
-                hintPulse 2.8s ease-in-out infinite 3s;
-        }
-
-        #hoverHint.hint-hide {
-            animation: none !important;
-            opacity: 0 !important;
-            transition: opacity 0.4s ease;
-        }
-
-        #hoverHint.hint-countdown {
-            animation: none !important;
-            opacity: 0.9 !important;
-            color: rgba(255, 255, 255, 0.82);
+            pointer-events: none;
+            color: var(--text-soft);
             font-size: 13px;
-            font-style: normal;
             font-weight: 800;
             letter-spacing: 0.12em;
-            text-transform: uppercase;
             text-shadow: 0 0 12px rgba(140, 190, 255, 0.35);
         }
 
@@ -430,31 +377,6 @@
 
         #logo.logo-rocket-burn .flame-main {
             animation: flameGrow 2s ease-in forwards;
-        }
-
-        /* hint fade in */
-        @keyframes hintFadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(6px) rotate(-6deg);
-            }
-
-            to {
-                opacity: 0.45;
-                transform: translateY(0px) rotate(-6deg);
-            }
-        }
-
-        @keyframes hintPulse {
-
-            0%,
-            100% {
-                opacity: 0.35;
-            }
-
-            50% {
-                opacity: 0.55;
-            }
         }
 
         @keyframes glowPulse {
@@ -655,193 +577,118 @@
             }
         }
 
-        @keyframes textAnimate2 {
-            0% {
-                stroke-dasharray: 0 50%;
-                stroke-dashoffset: 20%;
-                fill: hsla(189, 68%, 75%, 0%);
-                stroke: #FFF;
-                opacity: 0.7
-            }
-
-            30% {
-                stroke-dasharray: 50% 0;
-                stroke-dashoffset: 0%;
-                fill: hsla(189, 68%, 75%, 0%);
-                stroke: #FFF;
-                opacity: 0.7
-            }
-
-            40% {
-                stroke-dasharray: 0 25%;
-                stroke-dashoffset: 10%;
-                stroke: #FFF;
-                opacity: 0.7
-            }
-
-            50% {
-                stroke: #bdd6e9;
-                opacity: 0.7
-            }
-
-            60% {
-                stroke: #FFF;
-                opacity: 0.7
-            }
-
-            80% {
-                stroke: #bdd6e9;
-                opacity: 0.7
-            }
-
-            100% {
-                stroke-dasharray: 25% 0;
-                stroke-dashoffset: 0%;
-                stroke: #FFF;
-                fill: #000;
-                opacity: 0.7
-            }
-        }
-
         .hero-copy {
             position: relative;
-            max-width: 980px;
             isolation: isolate;
         }
 
         .hero-copy::before {
             content: "";
             position: absolute;
-            inset: -36px -28px;
+            inset: -24px -12px;
             z-index: -1;
             background: radial-gradient(circle, rgba(5, 10, 18, 0.74) 0%, rgba(5, 10, 18, 0.32) 52%, rgba(5, 10, 18, 0) 100%);
             filter: blur(20px);
         }
 
-        .hero-title {
-            margin: 0;
-            font-size: clamp(2.8rem, 7vw, 5.75rem);
-            line-height: 0.95;
-            letter-spacing: -0.05em;
-            font-weight: 800;
-            text-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
-            text-align: center;
-        }
-
-        .hero-line {
-            display: block;
-            width: 100%;
-        }
-
-        .hero-line-1 {
-            text-align: center;
-        }
-
-        .hero-line-2 {
+        .hero-identity {
             display: flex;
             justify-content: center;
-            align-items: baseline;
-        }
-
-        .hero-line-inner {
-            display: inline-flex;
-            align-items: baseline;
-            gap: 0.17em;
-            white-space: nowrap;
-        }
-
-        .hero-title-static {
-            flex: 0 0 auto;
-        }
-
-        .word-rotator {
-            flex: 0 0 10.5ch;
-            width: 10.5ch;
-            text-align: left;
-            perspective: 900px;
-            overflow: visible;
-        }
-
-        #rotating-word {
-            display: inline-block;
-            white-space: nowrap;
-            color: var(--accent-2);
-            transform-origin: center center;
-            transform-style: preserve-3d;
-            backface-visibility: hidden;
-            will-change: transform, opacity;
-        }
-
-        .word-enter {
-            animation: wordFlipIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-        }
-
-        .word-exit {
-            animation: wordFlipOut 0.55s cubic-bezier(0.55, 0.06, 0.68, 0.19) forwards;
-        }
-
-        @keyframes wordFlipOut {
-            0% {
-                opacity: 1;
-                transform: rotateX(0deg) translateY(0);
-                filter: blur(0);
-            }
-
-            100% {
-                opacity: 0;
-                transform: rotateX(90deg) translateY(-0.18em);
-                filter: blur(1px);
-            }
-        }
-
-        @keyframes wordFlipIn {
-            0% {
-                opacity: 0;
-                transform: rotateX(-90deg) translateY(0.18em);
-                filter: blur(1px);
-            }
-
-            100% {
-                opacity: 1;
-                transform: rotateX(0deg) translateY(0);
-                filter: blur(0);
-            }
+            align-items: center;
+            gap: 14px;
+            line-height: 1.4;
         }
 
         #name {
+            font-size: clamp(1rem, 2.05vw, 1.5rem);
+            letter-spacing: -0.025em;
+        }
+
+        .hero-identity .eyebrow {
+            margin: 0;
+            padding-left: 14px;
+            border-left: 1px solid rgba(170, 205, 255, 0.4);
+            font-size: clamp(0.6875rem, 1.26vw, 0.9375rem);
+            letter-spacing: 0.205em;
+        }
+
+        .hero-title {
+            margin: clamp(18px, 5vh, 42px) 0 clamp(14px, 4vh, 34px);
+            font-size: clamp(3.5rem, min(10.3vw, 15vh), 8.5rem);
+            font-weight: 800;
+            line-height: 1.01;
+            letter-spacing: -0.052em;
+            text-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+        }
+
+        .hero-lead {
             display: block;
-            margin: 18px 0 8px;
-            color: var(--text);
-            font-size: clamp(1.3rem, 2.3vw, 1.95rem);
+            font-size: 0.67em;
             font-weight: 700;
-            letter-spacing: -0.02em;
+            line-height: 1.12;
+            letter-spacing: -0.047em;
+        }
+
+        .hero-ending {
+            display: block;
+        }
+
+        .hero-accent {
+            color: #bed8ff;
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+            .hero-ending {
+                animation: heroReveal 520ms cubic-bezier(0.21, 0.75, 0.25, 1) 150ms backwards;
+            }
+
+            .hero-accent {
+                animation: heroAccent 460ms ease-out 320ms backwards;
+            }
+        }
+
+        @keyframes heroReveal {
+            from {
+                opacity: 0;
+                transform: translateY(6px);
+            }
+        }
+
+        @keyframes heroAccent {
+            from {
+                color: var(--text);
+            }
         }
 
         #jobtitle {
-            display: block;
-            margin: 0 auto;
-            max-width: 760px;
-            color: var(--text-soft);
-            font-size: clamp(0.98rem, 1.5vw, 1.15rem);
-            line-height: 1.75;
-            font-weight: 400;
+            margin: 0;
+            color: #c1cfe1;
+            font-size: clamp(0.8125rem, 1.65vw, 1.25rem);
+            line-height: 1.55;
+            letter-spacing: -0.008em;
+            text-wrap: balance;
+        }
+
+        #jobtitle .separator {
+            margin: 0 0.26em;
+            color: #84a6cd;
         }
 
         .buttoncontainer {
-            margin-top: 28px;
+            margin-top: clamp(16px, 4vh, 36px);
             display: flex;
             justify-content: center;
             flex-wrap: wrap;
-            gap: 14px;
+            gap: clamp(10px, 1.6vw, 18px);
         }
 
         .hero-cta {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            min-width: 190px;
-            min-height: 56px;
-            padding: 0 1.4rem;
+            min-width: clamp(144px, 17.6vw, 186px);
+            min-height: clamp(46px, 6.5vh, 56px);
+            padding: 0 1.3em;
             border-radius: 999px;
             border: 1px solid var(--border-strong);
             background: linear-gradient(135deg, rgba(119, 168, 255, 0.96), rgba(194, 217, 255, 0.96));
@@ -866,18 +713,19 @@
         }
 
         .scroll-indicator {
-            margin-top: 1rem;
-            color: rgba(230, 238, 250, 0.65);
-            font-size: 0.95rem;
-            letter-spacing: 0.08em;
+            position: absolute;
+            inset: auto 0 0;
+            color: #a0b0c6;
+            font-size: clamp(0.625rem, 1.15vw, 0.8125rem);
+            letter-spacing: 0.14em;
             text-transform: uppercase;
         }
 
         .scroll-line {
             width: 1px;
-            height: 72px;
-            margin: 1rem auto 0;
-            background: linear-gradient(to bottom, rgba(180, 205, 255, 0.7), rgba(180, 205, 255, 0));
+            height: clamp(16px, 5vh, 42px);
+            margin: 8px auto 0;
+            background: linear-gradient(to bottom, rgba(180, 205, 255, 0.7), transparent);
         }
 
         /* Grids */
@@ -1510,57 +1358,6 @@
                 scroll-snap-stop: normal;
             }
 
-            .hero-shell {
-                padding: clamp(10px, 2vh, 20px) 0 clamp(20px, 4vh, 40px);
-            }
-
-            .hero-center {
-                gap: clamp(0.75rem, 2vh, 1.25rem);
-            }
-
-            .logogroup {
-                width: auto;
-            }
-
-            #logo {
-                height: clamp(120px, 18vh, 165px);
-            }
-
-            .eyebrow {
-                margin-bottom: clamp(6px, 1.2vh, 12px);
-            }
-
-            .hero-title {
-                font-size: clamp(3.5rem, min(6vw, 9vh), 5rem);
-                line-height: 0.92;
-            }
-
-            #name {
-                margin: clamp(8px, 1.5vh, 14px) 0 4px;
-            }
-
-            #jobtitle {
-                line-height: 1.5;
-            }
-
-            .buttoncontainer {
-                margin-top: clamp(12px, 2vh, 18px);
-            }
-
-            .hero-cta {
-                min-height: 48px;
-            }
-
-            .scroll-indicator {
-                margin-top: 8px;
-                font-size: 0.8rem;
-            }
-
-            .scroll-line {
-                height: clamp(20px, 4vh, 36px);
-                margin-top: 8px;
-            }
-
             .combo-inner,
             #certifications .combo-inner {
                 gap: clamp(20px, 3vh, 30px) !important;
@@ -1742,101 +1539,6 @@
                 gap: 18px;
             }
 
-            .hero {
-                min-height: auto;
-                padding-top: 0;
-                overflow: visible;
-            }
-
-            .hero-shell {
-                min-height: auto;
-                padding: 56px 0 40px;
-                place-items: start center;
-            }
-
-            .hero-center {
-                width: 100%;
-                gap: 1rem;
-            }
-
-            .logogroup {
-                width: min(170px, 42vw) !important;
-                margin: 0 auto 6px;
-            }
-
-            #logo {
-                margin: 0 auto;
-                width: 100%;
-                height: auto;
-            }
-
-            .hero-copy {
-                width: 100%;
-                max-width: 100%;
-            }
-
-            .hero-copy::before {
-                inset: -12px -8px;
-                filter: blur(14px);
-            }
-
-            .eyebrow {
-                margin-bottom: 10px;
-                font-size: 0.72rem;
-                letter-spacing: 0.22em;
-                text-align: center;
-            }
-
-            .hero-title {
-                font-size: clamp(2.8rem, 12vw, 4.6rem);
-                line-height: 0.95;
-                letter-spacing: -0.05em;
-                text-align: center;
-            }
-
-            .hero-line {
-                display: block;
-                width: 100%;
-            }
-
-            .hero-line-1 {
-                text-align: center;
-            }
-
-            .hero-line-2 {
-                display: flex;
-                justify-content: center;
-                align-items: baseline;
-                gap: 0.1em;
-                flex-wrap: nowrap;
-            }
-
-            .word-rotator {
-                width: 8.8ch;
-                flex: 0 0 8.8ch;
-                text-align: left;
-            }
-
-            #name {
-                margin: 8px 0 6px;
-                font-size: clamp(1rem, 6vw, 1.6rem);
-                text-align: center;
-            }
-
-            #jobtitle {
-                max-width: 100%;
-                font-size: clamp(0.9rem, 4vw, 1.05rem);
-                line-height: 1.55;
-                text-align: center;
-                padding: 0 8px;
-            }
-
-            .buttoncontainer {
-                margin-top: 18px;
-                gap: 10px;
-            }
-
-            .hero-cta,
             .contact-btn,
             .up-btn {
                 width: 100%;
@@ -1845,15 +1547,6 @@
                 min-height: 52px;
                 font-size: 1rem;
                 padding: 0 1rem;
-            }
-
-            .scroll-indicator {
-                margin-top: 12px;
-                font-size: 0.8rem;
-            }
-
-            .scroll-line {
-                height: 42px;
             }
 
             .panel,
@@ -2002,21 +1695,76 @@
             }
         }
 
-        @media (max-width: 520px) {
-            .hero-shell {
-                padding: 5px 0 69px;
+        @media (max-width: 540px) {
+            .logogroup {
+                margin-bottom: clamp(16px, 2.8vh, 24px);
+            }
+
+            #logo {
+                height: clamp(66px, 18vw, 90px);
+            }
+
+            .hero-identity {
+                flex-direction: column;
+                gap: 4px;
+            }
+
+            #name {
+                font-size: 1.1875rem;
+            }
+
+            .hero-identity .eyebrow {
+                padding: 0;
+                border: 0;
+                font-size: clamp(0.625rem, 2.65vw, 0.75rem);
             }
 
             .hero-title {
-                font-size: clamp(2.35rem, 11.4vw, 3.7rem);
-                line-height: 0.96;
+                margin: 7.8vw 0 5.7vw;
+                font-size: 13.1vw;
             }
 
-            .word-rotator {
-                width: 8.2ch;
-                flex-basis: 8.2ch;
+            .hero-lead {
+                font-size: 0.93em;
+                line-height: 1.01;
+                letter-spacing: -0.05em;
             }
 
+            .hero-lead span {
+                display: block;
+            }
+
+            #jobtitle {
+                font-size: clamp(0.75rem, 3.55vw, 1rem);
+                line-height: 1.62;
+            }
+
+            #jobtitle > .separator {
+                display: none;
+            }
+
+            #jobtitle > span {
+                display: block;
+            }
+
+            .buttoncontainer {
+                margin-top: 6vw;
+            }
+
+            .hero-cta {
+                width: min(41vw, 180px);
+                min-width: 0;
+                min-height: 46px;
+                padding: 0 0.5em;
+                font-size: clamp(0.8125rem, 3.7vw, 1rem);
+            }
+
+            .scroll-line {
+                height: 26px;
+            }
+        }
+
+        @media (max-width: 520px) {
             .tag-row {
                 grid-template-columns: 1fr;
             }
@@ -2024,23 +1772,6 @@
             .tag {
                 min-height: 78px;
             }
-
-            #name {
-                font-size: 0.95rem;
-            }
-
-            #jobtitle {
-                font-size: 0.88rem;
-                line-height: 1.5;
-            }
-        }
-
-        .hero-copy::before {
-            inset: -24px -12px;
-        }
-
-        .logogroup {
-            width: min(220px, 56vw);
         }
 
         .panel,
@@ -2067,8 +1798,6 @@
             }
 
             .parallax>use,
-            .logogroup,
-            #logo,
             .text-content {
                 animation: none !important;
             }
@@ -2088,8 +1817,8 @@
             <div class="hero-shell">
                 <div class="hero-center" id="heroContent">
                     <div class="logogroup">
-                        <span id="hoverHint">* hover me *</span>
-                        <svg xmlns="http://www.w3.org/2000/svg" id="logo" viewBox="0 0 1255 1234"
+                        <span id="hoverHint" aria-hidden="true"></span>
+                        <svg xmlns="http://www.w3.org/2000/svg" id="logo" viewBox="320 120 606 1020"
                             aria-label="Jesse Armenio logo">
                             <g>
                                 <path id="p1" d="M 636.98,144.24
@@ -2264,34 +1993,32 @@
                     </div>
 
                     <div class="hero-copy">
-                        <p class="eyebrow">Senior IT Business Analyst</p>
+                        <div class="hero-identity">
+                            <strong id="name">Jesse Armenio</strong>
+                            <span class="eyebrow">Senior IT Business Analyst</span>
+                        </div>
 
                         <h1 class="hero-title">
-                            <span class="hero-line hero-line-1">Let's start something</span>
-                            <span class="hero-line hero-line-2">
-                                <span class="hero-line-inner">
-                                    <span class="hero-title-static">that</span>
-                                    <span class="word-rotator">
-                                        <span id="rotating-word">evolves.</span>
-                                    </span>
-                                </span>
-                            </span>
+                            <span class="hero-lead">Let’s start <span>something</span></span>
+                            <span class="hero-ending">that <span class="hero-accent">matters.</span></span>
                         </h1>
 
-                        <span id="name">Jesse Armenio</span>
-                        <span id="jobtitle">Systems Analysis • Reporting • Data Modeling • Software
-                            Implementation</span>
+                        <p id="jobtitle">
+                            <span>Systems Analysis <span class="separator" aria-hidden="true">•</span> Reporting</span>
+                            <span class="separator" aria-hidden="true">•</span>
+                            <span>Data Modeling <span class="separator" aria-hidden="true">•</span> Software Implementation</span>
+                        </p>
 
                         <div class="buttoncontainer">
                             <a href="#middlebio" class="hero-cta">Learn More</a>
                             <a href="#contact" class="hero-cta secondary">Contact Me</a>
                         </div>
-
-                        <div class="scroll-indicator">
-                            Scroll to explore
-                            <div class="scroll-line"></div>
-                        </div>
                     </div>
+                </div>
+
+                <div class="scroll-indicator">
+                    Scroll to explore
+                    <div class="scroll-line"></div>
                 </div>
             </div>
         </section>
@@ -2648,11 +2375,6 @@
 
             const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
             const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
-
-            const hint = document.getElementById("hoverHint");
-            if (hint && isTouchDevice) {
-                hint.textContent = "* tap me *";
-            }
 
             let width = 0;
             let height = 0;
@@ -3204,51 +2926,6 @@
                 currentSectionIndex = getClosestSectionIndex();
             }, { passive: true });
 
-
-            (() => {
-                const words = ["evolves.", "innovates.", "enhances.", "matters."];
-                const el = document.getElementById("rotating-word");
-
-                if (!el || el.dataset.rotatorInitialized === "true") return;
-                el.dataset.rotatorInitialized = "true";
-
-                let index = 0;
-                const holdTime = 1500;
-                const exitTime = 550;
-
-                function setWord(nextIndex) {
-                    el.textContent = words[nextIndex];
-                    el.classList.remove("word-exit", "word-enter");
-                    void el.offsetWidth;
-                    el.classList.add("word-enter");
-                }
-
-                function advanceWord() {
-                    if (index >= words.length - 1) {
-                        el.classList.remove("word-exit");
-                        el.classList.add("word-enter");
-                        return;
-                    }
-
-                    el.classList.remove("word-enter");
-                    el.classList.add("word-exit");
-
-                    setTimeout(() => {
-                        index += 1;
-                        setWord(index);
-
-                        if (index < words.length - 1) {
-                            setTimeout(advanceWord, holdTime);
-                        }
-                    }, exitTime);
-                }
-
-                el.textContent = words[index];
-                el.classList.add("word-enter");
-
-                setTimeout(advanceWord, holdTime);
-            })();
-
             /* Legacy website Time Machine temporarily disabled.
             const tmButton = document.getElementById("tm-button");
             const tmPanel = document.getElementById("tm-panel");
@@ -3274,55 +2951,12 @@
         })();
 
         (() => {
-            const words = ["evolves.", "innovates.", "enhances.", "matters."];
-            const el = document.getElementById("rotating-word");
-
-            if (!el || el.dataset.rotatorInitialized === "true") return;
-            el.dataset.rotatorInitialized = "true";
-
-            let index = 0;
-            const holdTime = 1500;
-            const exitTime = 550;
-
-            function setWord(nextIndex) {
-                el.textContent = words[nextIndex];
-                el.classList.remove("word-exit", "word-enter");
-                void el.offsetWidth;
-                el.classList.add("word-enter");
-            }
-
-            function advanceWord() {
-                if (index >= words.length - 1) {
-                    el.classList.remove("word-exit");
-                    el.classList.add("word-enter");
-                    return;
-                }
-
-                el.classList.remove("word-enter");
-                el.classList.add("word-exit");
-
-                setTimeout(() => {
-                    index += 1;
-                    setWord(index);
-
-                    if (index < words.length - 1) {
-                        setTimeout(advanceWord, holdTime);
-                    }
-                }, exitTime);
-            }
-
-            el.textContent = words[index];
-            el.classList.add("word-enter");
-
-            setTimeout(advanceWord, holdTime);
-        })();
-
-        (() => {
             const logo = document.getElementById("logo");
             const p1 = document.getElementById("p1");
             const rocketOverlay = document.getElementById("rocketOverlay");
+            const hint = document.getElementById("hoverHint");
 
-            if (!logo || !p1 || !rocketOverlay) return;
+            if (!logo || !p1 || !rocketOverlay || !hint) return;
 
             const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
             const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
@@ -3333,37 +2967,13 @@
                 return new Promise(resolve => setTimeout(resolve, ms));
             }
 
-            function updateRocketHint(text, options = {}) {
-                const hint = document.getElementById("hoverHint");
-                if (!hint) return;
-
-                const {
-                    hide = false,
-                    className = ""
-                } = options;
-
-                hint.classList.remove("hint-hide", "hint-countdown");
-
-                if (className) {
-                    hint.classList.add(className);
-                }
-
-                if (typeof text === "string") {
-                    hint.textContent = text;
-                }
-
-                if (hide) {
-                    hint.classList.add("hint-hide");
-                }
-            }
-
             async function runRocketSequence(e) {
                 if (e) e.preventDefault();
 
                 if (rocketBusy || reducedMotion.matches) return;
                 rocketBusy = true;
 
-                updateRocketHint("T-3", { className: "hint-countdown" });
+                hint.textContent = "T-3";
 
                 logo.classList.add("logo-rocket-active");
 
@@ -3376,13 +2986,12 @@
 
                 logo.classList.add("logo-rocket-burn");
 
-                updateRocketHint("T-3", { className: "hint-countdown" });
                 await wait(1500);
 
-                updateRocketHint("T-2", { className: "hint-countdown" });
+                hint.textContent = "T-2";
                 await wait(1200);
 
-                updateRocketHint("T-1", { className: "hint-countdown" });
+                hint.textContent = "T-1";
                 await wait(800);
 
                 const glow = document.getElementById("rocketGlow");
@@ -3403,7 +3012,7 @@
 
                 await wait(120);
 
-                updateRocketHint("", { hide: true });
+                hint.textContent = "";
 
                 logo.classList.remove("logo-rocket-burn");
 
